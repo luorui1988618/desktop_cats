@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+env/
+.venv/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 日志和数据库
+*.log
+audit.db*
+*.db
+
+# 配置（含 API Key）
+config.json
+
+# 宠物会话数据
+assets/*/sessions/
+
+# 宠物动作帧图片（5GB，不上传）
+assets/*/action/
+assets/*/*/action/
+
+# 中间产物
+frames_input/
+frames_output/
+*.mp4
+*.mov
+*.avi
+视频处理/
+图片处理/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.tmp
+*.temp
+*.bak

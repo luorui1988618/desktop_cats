@@ -1,0 +1,9 @@
+{
+  "colors": "136,152,121; 99,108,93; 142,143,138",
+  "mode": "simple",
+  "simple_width": "1500",
+  "canvas_width": "1500",
+  "canvas_height": "1500",
+  "hard_distance": "40",
+  "feather_distance": "40"
+}

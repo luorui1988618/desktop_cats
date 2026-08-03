@@ -1,0 +1,80 @@
+[
+  {
+    "display_name": "瓦猫",
+    "system_name": "瓦猫",
+    "status": "inactive",
+    "settings": {
+      "scale": 0.0603,
+      "animation_speed": 0.4000000059604645,
+      "random_move": false,
+      "show_mood": false,
+      "badge_enabled": false,
+      "bubble_enabled": false,
+      "bubble_color": [
+        210,
+        210,
+        225
+      ],
+      "badge_text_color": [
+        0,
+        100,
+        0
+      ],
+      "chat_window_size": "small"
+    },
+    "window_x": 1442.0,
+    "window_y": -148.0
+  },
+  {
+    "display_name": "小狗",
+    "system_name": "小狗",
+    "status": "inactive",
+    "settings": {
+      "scale": 0.12,
+      "animation_speed": 0.4,
+      "random_move": false,
+      "show_mood": false,
+      "badge_enabled": false,
+      "bubble_enabled": false,
+      "bubble_color": [
+        255,
+        204,
+        204
+      ],
+      "badge_text_color": [
+        0,
+        100,
+        0
+      ],
+      "chat_window_size": "small"
+    },
+    "window_x": 553.0,
+    "window_y": -55.0
+  },
+  {
+    "display_name": "小咪",
+    "system_name": "小猫",
+    "status": "active",
+    "window_x": 1360.0,
+    "window_y": 449.0,
+    "settings": {
+      "scale": 0.09519490599632263,
+      "animation_speed": 0.4000000059604645,
+      "random_move": false,
+      "show_mood": false,
+      "badge_enabled": false,
+      "bubble_enabled": false,
+      "bubble_color": [
+        254,
+        255,
+        255
+      ],
+      "badge_text_color": [
+        0,
+        100,
+        0
+      ],
+      "chat_window_size": "small"
+    }
+  }
+]

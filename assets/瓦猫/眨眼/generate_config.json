@@ -1,0 +1,29 @@
+{
+  "colors": "147,163,119; 186,196,157; 113,130,94; 131,145,125; 131,139,119",
+  "mode": "simple",
+  "simple_width": "1500",
+  "canvas_width": "150",
+  "canvas_height": "200",
+  "top_margin": "0",
+  "hard_distance": "40",
+  "feather_distance": "40",
+  "fps": "12",
+  "enable_watermark": false,
+  "watermark": {
+    "top_left": false,
+    "top_right": false,
+    "bottom_left": false,
+    "bottom_right": false,
+    "tl_width": "0",
+    "tl_height": "0",
+    "tr_width": "0",
+    "tr_height": "0",
+    "bl_width": "0",
+    "bl_height": "0",
+    "br_width": "0",
+    "br_height": "0"
+  },
+  "enable_bg_remove": true,
+  "enable_split": true,
+  "enable_scale": true
+}

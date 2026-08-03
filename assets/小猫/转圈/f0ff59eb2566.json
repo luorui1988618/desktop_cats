@@ -1,0 +1,32 @@
+{
+  "id": "f0ff59eb2566",
+  "title": "小猫咪，你可以写入md文件到指",
+  "created_at": "2026-06-17T22:01:18.991206",
+  "updated_at": "2026-06-18T15:58:45.912611",
+  "messages": [
+    {
+      "role": "user",
+      "content": "小猫咪，你可以写入md文件到指定目录吗？"
+    },
+    {
+      "role": "assistant",
+      "content": "喵~不能直接写文件哦，但可以给你代码示例~"
+    },
+    {
+      "role": "user",
+      "content": "我记得deepseek是可以使用工具的，难道是因为当前模型是chat？"
+    },
+    {
+      "role": "assistant",
+      "content": "喵~是的，我是纯聊天模型，没有工具调用能力哦~"
+    },
+    {
+      "role": "user",
+      "content": "我应该更换为哪一个呢？"
+    },
+    {
+      "role": "assistant",
+      "content": "喵~推荐使用DeepSeek-Coder或DeepSeek-V2的Agent版本~"
+    }
+  ]
+}
