@@ -1100,8 +1100,8 @@ class ChatWindow(AppKit.NSObject):
                 model_id = "deepseek-chat"
             elif "openai" in api_url.lower():
                 model_id = "gpt-3.5-turbo"
-        if "v4" in model_id.lower():
-            max_tokens = max(max_tokens, 500)
+
+        # ✅ 移除了硬编码保底 500，完全信任调用方传入的 max_tokens
 
         print(f"[_request_ai_raw] 请求 URL: {api_url}, 模型: {model_id}, max_tokens: {max_tokens}")
         print(f"[_request_ai_raw] 消息数量: {len(messages)}, 首条角色: {messages[0]['role'] if messages else '无'}")
@@ -1129,7 +1129,6 @@ class ChatWindow(AppKit.NSObject):
                 return f"ERROR: API 状态码 {resp.status_code}{error_detail}"
 
             data = resp.json()
-            # 检查是否有 choices
             if "choices" not in data or not data["choices"]:
                 return f"ERROR: API 响应缺少 choices 字段，完整响应: {json.dumps(data, ensure_ascii=False)[:500]}"
 

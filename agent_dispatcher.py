@@ -161,9 +161,8 @@ class AgentDispatcher:
                 return agent
         return None
 
-    def call_agent(self, agent, user_text, chat_window, placeholder_index=None,
-                   session_id=None, dispatch_info=None):
-        print(f"[DEBUG call_agent] 被调用！agent={agent.get('name')}, session_id={session_id}, dispatch_info={dispatch_info}")
+    def call_agent(self, agent, user_text, chat_window, placeholder_index=None, session_id=None, dispatch_info=None):
+        print(f"[DEBUG call_agent] 被调用！agent={agent.get('name')}, session_id={session_id}")
         start_time = time.time()
         agent_id = agent.get("id", "unknown")
         agent_name = agent.get("name", "未知")
@@ -173,10 +172,9 @@ class AgentDispatcher:
             import uuid
             session_id = str(uuid.uuid4())
 
-        # ✔ 使用统一查找方法
         model = self._get_model_for_agent(agent)
         if not model:
-            reply = " 未配置可用AI模型"
+            reply = "⚠️ 未配置可用AI模型，请在模型管理中启用至少一个模型"
             status = "failed"
         else:
             api_url = model["api_url"]
@@ -188,14 +186,18 @@ class AgentDispatcher:
                 elif "openai" in api_url.lower():
                     model_id = "gpt-3.5-turbo"
 
-            # 优先使用 Agent 配置的最大回复字数，否则使用模型默认值
+            # ---------- max_tokens 计算逻辑 ----------
             agent_max_tokens = agent.get("max_reply_tokens")
             if agent_max_tokens is not None and agent_max_tokens > 0:
                 max_tokens = agent_max_tokens
+                print(f"[call_agent] 使用 Agent 配置上限: {max_tokens}")
             else:
                 max_tokens = model.get("max_reply_tokens", 50)
-            if "v4" in model_id.lower():
-                max_tokens = max(max_tokens, 150)
+                print(f"[call_agent] 使用模型默认值: {max_tokens}")
+
+            if max_tokens < 1:
+                max_tokens = 1
+            # ---------------------------------------
 
             system_prompt = f"你是{agent_name}。{agent.get('description', '')}\n回答简洁自然。"
             messages = [
@@ -206,8 +208,7 @@ class AgentDispatcher:
             reply = ""
             status = "success"
             try:
-                print(f"[DEBUG call_agent] 即将请求 URL: {api_url}")
-                print(f"[DEBUG call_agent] 模型 ID: {model_id}")
+                print(f"[DEBUG call_agent] 请求 URL: {api_url}, 模型: {model_id}, max_tokens: {max_tokens}")
                 resp = requests.post(
                     api_url,
                     headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
@@ -228,6 +229,11 @@ class AgentDispatcher:
                     reply = data['choices'][0]['message']['content'].strip()
                     if not reply:
                         reply = "（助手暂时没有回应）"
+                        status = "failed"
+                    else:
+                        # 检查是否可能被截断
+                        if len(reply) > max_tokens * 0.7 and not reply.endswith(('.', '！', '？', '…', '"', "'", '`')):
+                            reply += f"\n\n---\n💡 提示：回复可能因字数限制被截断。如需更完整回复，请在 Agent 配置中调高「{agent_name}」的「最大回复字数」。"
             except Exception as e:
                 reply = f"网络错误：{str(e)}"
                 status = "failed"
@@ -248,8 +254,10 @@ class AgentDispatcher:
             output_type="text",
             total_duration_ms=total_duration_ms,
             status=status,
-            error_detail=reply if status == "failed" else None  # ✅ 新增
+            error_detail=reply if status == "failed" else None
         )
+
+        print(f"[DEBUG call_agent] 审计日志已记录，status={status}")
 
         if placeholder_index is not None:
             chat_window.performSelectorOnMainThread_withObject_waitUntilDone_(

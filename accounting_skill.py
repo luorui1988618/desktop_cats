@@ -148,22 +148,36 @@ class AccountingSkill(BaseSkill):
         today_str = datetime.now().strftime('%Y-%m-%d')
         cats_desc = self._build_categories_prompt()
 
-        # ---------- 获取 Agent 的 max_reply_tokens 配置 ----------
+        # ---------- max_tokens 计算（含硬上限 + 错误提示） ----------
         agent_max_tokens = None
+        agent_name = "记账助手"
         if hasattr(chat_window, 'agent_dispatcher'):
             for agent in chat_window.agent_dispatcher.agents:
                 if agent.get("id") == "accounting" and agent.get("enabled", True):
                     agent_max_tokens = agent.get("max_reply_tokens")
+                    agent_name = agent.get("name", "记账助手")
                     break
 
-        # 计算实际使用的 max_tokens
         line_count = len(user_msg.splitlines())
+        # 每条记录估算 120 token，系统提示 200，保底 800
         estimated_tokens = max(800, line_count * 120 + 200)
+
         if agent_max_tokens and agent_max_tokens > 0:
-            max_tokens = min(agent_max_tokens, estimated_tokens)
+            if estimated_tokens > agent_max_tokens:
+                print(f"[记账AI] 输入 {line_count} 行需要 {estimated_tokens} token，超过 Agent 上限 {agent_max_tokens}")
+                return False, f"⚠️ 当前输入共 {line_count} 行，需要约 {estimated_tokens} token，超过了「{agent_name}」的「最大回复字数」（{agent_max_tokens}）。请在 Agent 配置中调高该值后重试。", None
+            max_tokens = estimated_tokens
         else:
-            max_tokens = min(2000, estimated_tokens)
+            # 无 Agent 配置时，使用模型默认值
+            if enabled_models:
+                default_model = enabled_models[0]
+                model_max = default_model.get("max_reply_tokens", 50)
+                max_tokens = max(estimated_tokens, model_max)
+            else:
+                max_tokens = estimated_tokens
+
         print(f"[记账AI] 输入 {line_count} 行，使用 max_tokens={max_tokens}")
+        # -------------------------------------------------
 
         # ---------- 构造 Prompt ----------
         if self.prompt_template:
@@ -189,7 +203,7 @@ class AccountingSkill(BaseSkill):
             import time
             max_retries = 2
             resp_content = None
-            last_error = None  # 记录最后一次错误详情
+            last_error = None
 
             for attempt in range(max_retries + 1):
                 resp_content = chat_window._request_ai_raw(messages, max_tokens=max_tokens)
@@ -201,7 +215,6 @@ class AccountingSkill(BaseSkill):
                         time.sleep(2)
                         continue
                     else:
-                        # 返回详细错误信息
                         error_detail = resp_content.replace("ERROR: ", "")
                         return False, f"AI 请求失败：{error_detail}", None
 
@@ -214,7 +227,6 @@ class AccountingSkill(BaseSkill):
             if not resp_content or not resp_content.strip():
                 return False, "AI 多次返回空内容，请检查模型配置或稍后重试", None
 
-            # 移除可能的 markdown 代码块标记
             cleaned = resp_content.strip()
             if cleaned.startswith("```"):
                 lines = cleaned.split('\n')
@@ -289,13 +301,11 @@ class AccountingSkill(BaseSkill):
             raw_preview = resp_content[:500] if resp_content else "(空)"
             error_msg = f"JSON解析失败: {str(e)}"
             print(f"[记账AI] {error_msg}，原始响应前500字符: {raw_preview}")
-            # 返回详细错误信息，包含原始响应预览
             return False, f"AI 返回内容不是合法 JSON，错误：{str(e)}，原始响应预览：{raw_preview}", None
         except Exception as e:
             import traceback
             tb = traceback.format_exc()
             print(f"[记账AI] 异常: {tb}")
-            # 返回错误信息，包含前200字符的堆栈
             return False, f"AI 解析异常：{str(e)}，堆栈：{tb[:200]}", None
 
     def write_records(self, data_list):
