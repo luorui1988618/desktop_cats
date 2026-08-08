@@ -198,6 +198,35 @@ class SkillManagerWindow(AppKit.NSWindow):
                         win.orderFrontRegardless()
                     else:
                         print("[SkillManager]  GoldPriceConfigWindow 初始化返回 None")
+                elif skill_type == "excel_report":
+                    print(f"[DEBUG] 打开 Excel Report 配置，索引: {idx}")
+                    print(f"[DEBUG] self.controller = {self.controller}")
+                    try:
+                        from excel_report_config_window import ExcelReportConfigWindow
+                        print("[DEBUG] 导入 ExcelReportConfigWindow 成功")
+                        win = ExcelReportConfigWindow.alloc().initWithController_(self.controller)
+                        print(f"[DEBUG] 窗口创建结果: {win}")
+                        if win:
+                            win.makeKeyAndOrderFront_(None)
+                            win.orderFrontRegardless()
+                            print("[DEBUG] 窗口已显示")
+                        else:
+                            print("[DEBUG] 窗口创建失败，返回 None")
+                            # 显示错误提示
+                            alert = AppKit.NSAlert.alloc().init()
+                            alert.setMessageText_("打开配置失败")
+                            alert.setInformativeText_("Excel Report 配置窗口创建失败，请查看终端日志。")
+                            alert.addButtonWithTitle_("好的")
+                            alert.runModal()
+                    except Exception as e:
+                        import traceback
+                        print(f"[ERROR] 打开 Excel Report 配置失败: {e}")
+                        traceback.print_exc()
+                        alert = AppKit.NSAlert.alloc().init()
+                        alert.setMessageText_("打开配置失败")
+                        alert.setInformativeText_(str(e))
+                        alert.addButtonWithTitle_("好的")
+                        alert.runModal()
                 else:
                     print(f"[SkillManager] 未知 Skill 类型: {skill_type}")
             else:

@@ -33,6 +33,9 @@ def _load_skills():
         elif skill_type == "ppt":
             from ppt_skill import PPTskill
             skills.append(PPTskill(scfg, skill_index=idx))
+        elif skill_type == "excel_report":  # ✅ 添加这一行
+            from excel_report_skill import ExcelReportSkill
+            skills.append(ExcelReportSkill(scfg, skill_index=idx))
     return skills
 
 # ---------- 会话管理 ----------

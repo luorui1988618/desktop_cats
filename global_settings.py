@@ -1,5 +1,5 @@
-# global_settings.py
 import warnings
+
 warnings.filterwarnings("ignore", message=r".*PyObjCPointer created.*")
 
 import AppKit
@@ -9,6 +9,7 @@ from config import load_config, save_config
 import os, shutil
 from ppt_config_window import PPTConfigWindow
 import json
+
 
 # ================== 模块级辅助函数 ==================
 def create_agent_card(window, y):
@@ -31,7 +32,9 @@ def create_agent_card(window, y):
     title_row = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, agent_card_height - 45, card_width, 45))
     title_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, 12, 200, 20))
     title_label.setStringValue_("多Agent管理")
-    title_label.setBezeled_(False); title_label.setDrawsBackground_(False); title_label.setEditable_(False)
+    title_label.setBezeled_(False);
+    title_label.setDrawsBackground_(False);
+    title_label.setEditable_(False)
     title_label.setFont_(AppKit.NSFont.boldSystemFontOfSize_(13))
     title_row.addSubview_(title_label)
 
@@ -54,14 +57,18 @@ def create_agent_card(window, y):
             name_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(5, 8, 250, 20))
             agent_type_cn = type_map.get(agent.get("type", ""), "未知")
             name_label.setStringValue_(f"{agent.get('name', '未命名')} ({agent_type_cn})")
-            name_label.setBezeled_(False); name_label.setDrawsBackground_(False); name_label.setEditable_(False)
+            name_label.setBezeled_(False);
+            name_label.setDrawsBackground_(False);
+            name_label.setEditable_(False)
             name_label.setFont_(AppKit.NSFont.systemFontOfSize_(12))
             row.addSubview_(name_label)
 
             status_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(260, 8, 80, 20))
             status = "启用" if agent.get("enabled", True) else "禁用"
             status_label.setStringValue_(status)
-            status_label.setBezeled_(False); status_label.setDrawsBackground_(False); status_label.setEditable_(False)
+            status_label.setBezeled_(False);
+            status_label.setDrawsBackground_(False);
+            status_label.setEditable_(False)
             status_label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
             row.addSubview_(status_label)
 
@@ -78,11 +85,14 @@ def create_agent_card(window, y):
     else:
         empty = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, y_row, 200, 20))
         empty.setStringValue_("暂无Agent配置")
-        empty.setBezeled_(False); empty.setDrawsBackground_(False); empty.setEditable_(False)
+        empty.setBezeled_(False);
+        empty.setDrawsBackground_(False);
+        empty.setEditable_(False)
         empty.setFont_(AppKit.NSFont.systemFontOfSize_(12))
         card.addSubview_(empty)
 
     return card
+
 
 def refresh_agent_card(window):
     """刷新多Agent卡片，并调整窗口高度"""
@@ -113,6 +123,7 @@ def refresh_agent_card(window):
         window_rect.size.height += delta
         window.setFrame_display_animate_(window_rect, True, False)
 
+
 # ================== 窗口类 ==================
 class GlobalSettingsWindow(AppKit.NSWindow):
     def initWithController_(self, controller):
@@ -128,14 +139,24 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         self.setTitle_("全局设置")
         self.setReleasedWhenClosed_(False)
 
+        # ✅ 添加 Excel 模板变更通知监听
+        Foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+            self,
+            'onExcelTemplateChanged:',
+            'ExcelTemplateChanged',
+            None
+        )
+
         # 颜色缓存
         self._color_cache = {}
+
         def cg_color(r, g, b, a=1.0):
             key = (r, g, b, a)
             if key not in self._color_cache:
-                ns = AppKit.NSColor.colorWithRed_green_blue_alpha_(r/255.0, g/255.0, b/255.0, a)
+                ns = AppKit.NSColor.colorWithRed_green_blue_alpha_(r / 255.0, g / 255.0, b / 255.0, a)
                 self._color_cache[key] = ns.CGColor()
             return self._color_cache[key]
+
         self.cg_color = cg_color
         self.bg_gray = cg_color(242, 242, 242, 1.0)
         self.border_light = cg_color(210, 210, 210, 1.0)
@@ -149,8 +170,38 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         self.makeKeyAndOrderFront_(None)
         return self
 
+    # ✅ 通知处理方法
+    def onExcelTemplateChanged_(self, notification):
+        """收到 Excel 模板变更通知，刷新界面"""
+        print("[DEBUG] 收到 Excel 模板变更通知，刷新全局设置")
+
+        # 重新加载配置，确保数据最新
+        from config import load_config
+        config = load_config()
+        excel_conf = config.get("excel_report", {})
+        templates = excel_conf.get("templates", [])
+        print(f"[DEBUG] 当前模板数量: {len(templates)}")
+        for t in templates:
+            print(f"[DEBUG]   - {t.get('name')}")
+
+        # 强制重建 UI
+        self._rebuildUI()
+
+        # 确保窗口显示更新
+        self.display()
+
     def _buildUI(self):
-        content = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 680, 880))
+        # 创建滚动视图作为主容器
+        scroll_view = AppKit.NSScrollView.alloc().initWithFrame_(self.contentView().bounds())
+        scroll_view.setHasVerticalScroller_(True)
+        scroll_view.setHasHorizontalScroller_(False)
+        scroll_view.setAutoresizingMask_(AppKit.NSViewWidthSizable | AppKit.NSViewHeightSizable)
+        scroll_view.setBorderType_(AppKit.NSNoBorder)
+        scroll_view.setDrawsBackground_(False)
+        scroll_view.setBackgroundColor_(AppKit.NSColor.windowBackgroundColor())
+
+        # 创建内容视图
+        content = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 680, 100))
         content.setFlipped_(True)
         self.content = content
 
@@ -158,16 +209,22 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         y = 10
 
         def card_header(card, title):
-            label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, card.frame().size.height - 30, 200, 20))
+            label = AppKit.NSTextField.alloc().initWithFrame_(
+                Foundation.NSMakeRect(15, card.frame().size.height - 30, 200, 20))
             label.setStringValue_(title)
-            label.setBezeled_(False); label.setDrawsBackground_(False); label.setEditable_(False)
+            label.setBezeled_(False)
+            label.setDrawsBackground_(False)
+            label.setEditable_(False)
             label.setFont_(AppKit.NSFont.boldSystemFontOfSize_(13))
             card.addSubview_(label)
 
         def add_config_button(card, action, represent_key=None):
-            btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(self.card_width - 110, card.frame().size.height - 35, 100, 28))
-            btn.setTitle_("配置"); btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
-            btn.setTarget_(self); btn.setAction_(action)
+            btn = AppKit.NSButton.alloc().initWithFrame_(
+                Foundation.NSMakeRect(self.card_width - 110, card.frame().size.height - 35, 100, 28))
+            btn.setTitle_("配置")
+            btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
+            btn.setTarget_(self)
+            btn.setAction_(action)
             if represent_key:
                 btn.setRepresentedObject_(represent_key)
             card.addSubview_(btn)
@@ -185,7 +242,9 @@ class GlobalSettingsWindow(AppKit.NSWindow):
 
         count_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, 50, 150, 20))
         count_label.setStringValue_(f"已配置数量：{len(bubble_colors)}")
-        count_label.setBezeled_(False); count_label.setDrawsBackground_(False); count_label.setEditable_(False)
+        count_label.setBezeled_(False)
+        count_label.setDrawsBackground_(False)
+        count_label.setEditable_(False)
         count_label.setFont_(AppKit.NSFont.systemFontOfSize_(12))
         card1.addSubview_(count_label)
 
@@ -195,7 +254,7 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         chip_x = self.card_width - 10 - total_w
         for i in range(max_display):
             rgb = bubble_colors[i]["rgb"]
-            chip = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(chip_x + i*chip_width, 45, 20, 20))
+            chip = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(chip_x + i * chip_width, 45, 20, 20))
             chip.setWantsLayer_(True)
             chip.layer().setBackgroundColor_(self.cg_color(*rgb))
             chip.layer().setBorderWidth_(0.3)
@@ -217,7 +276,9 @@ class GlobalSettingsWindow(AppKit.NSWindow):
 
         count_label2 = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, 50, 150, 20))
         count_label2.setStringValue_(f"已配置数量：{len(badge_colors)}")
-        count_label2.setBezeled_(False); count_label2.setDrawsBackground_(False); count_label2.setEditable_(False)
+        count_label2.setBezeled_(False)
+        count_label2.setDrawsBackground_(False)
+        count_label2.setEditable_(False)
         count_label2.setFont_(AppKit.NSFont.systemFontOfSize_(12))
         card2.addSubview_(count_label2)
 
@@ -226,7 +287,7 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         chip_x2 = self.card_width - 10 - total_w2
         for i in range(max_display2):
             rgb = badge_colors[i]["rgb"]
-            chip2 = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(chip_x2 + i*chip_width, 45, 20, 20))
+            chip2 = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(chip_x2 + i * chip_width, 45, 20, 20))
             chip2.setWantsLayer_(True)
             chip2.layer().setBackgroundColor_(self.cg_color(*rgb))
             chip2.layer().setBorderWidth_(0.3)
@@ -258,16 +319,16 @@ class GlobalSettingsWindow(AppKit.NSWindow):
                 label = AppKit.NSTextField.alloc().initWithFrame_(
                     Foundation.NSMakeRect(15, y_off - i * 25, self.card_width - 30, 20))
                 label.setStringValue_(info)
-                label.setBezeled_(False);
-                label.setDrawsBackground_(False);
+                label.setBezeled_(False)
+                label.setDrawsBackground_(False)
                 label.setEditable_(False)
                 label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
                 card3.addSubview_(label)
         else:
             empty = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, y_off, 200, 20))
             empty.setStringValue_("暂无模型配置")
-            empty.setBezeled_(False);
-            empty.setDrawsBackground_(False);
+            empty.setBezeled_(False)
+            empty.setDrawsBackground_(False)
             empty.setEditable_(False)
             card3.addSubview_(empty)
         content.addSubview_(card3)
@@ -294,15 +355,20 @@ class GlobalSettingsWindow(AppKit.NSWindow):
                 trigger = skill.get("trigger", "")
                 enabled = "启用" if skill.get("enabled", True) else "禁用"
                 info = f"{display_name} | 触发词：{trigger} | {enabled}"
-                label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, y_off4 - i*25, self.card_width-30, 20))
+                label = AppKit.NSTextField.alloc().initWithFrame_(
+                    Foundation.NSMakeRect(15, y_off4 - i * 25, self.card_width - 30, 20))
                 label.setStringValue_(info)
-                label.setBezeled_(False); label.setDrawsBackground_(False); label.setEditable_(False)
+                label.setBezeled_(False)
+                label.setDrawsBackground_(False)
+                label.setEditable_(False)
                 label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
                 card4.addSubview_(label)
         else:
             empty = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, y_off4, 200, 20))
             empty.setStringValue_("暂无功能")
-            empty.setBezeled_(False); empty.setDrawsBackground_(False); empty.setEditable_(False)
+            empty.setBezeled_(False)
+            empty.setDrawsBackground_(False)
+            empty.setEditable_(False)
             card4.addSubview_(empty)
         content.addSubview_(card4)
         y += skill_card_h + 10
@@ -324,15 +390,20 @@ class GlobalSettingsWindow(AppKit.NSWindow):
                 row = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(10, y_row5, self.card_width - 20, 30))
                 name_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(5, 5, 200, 20))
                 name_label.setStringValue_(asset.get("name", "未命名"))
-                name_label.setBezeled_(False); name_label.setDrawsBackground_(False); name_label.setEditable_(False)
+                name_label.setBezeled_(False)
+                name_label.setDrawsBackground_(False)
+                name_label.setEditable_(False)
                 name_label.setFont_(AppKit.NSFont.systemFontOfSize_(12))
                 row.addSubview_(name_label)
                 count_label5 = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(210, 5, 100, 20))
                 count_label5.setStringValue_(f"指标数：{len(asset.get('indicators', []))}")
-                count_label5.setBezeled_(False); count_label5.setDrawsBackground_(False); count_label5.setEditable_(False)
+                count_label5.setBezeled_(False)
+                count_label5.setDrawsBackground_(False)
+                count_label5.setEditable_(False)
                 count_label5.setFont_(AppKit.NSFont.systemFontOfSize_(11))
                 row.addSubview_(count_label5)
-                config_btn5 = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(self.card_width - 125, 1, 100, 28))
+                config_btn5 = AppKit.NSButton.alloc().initWithFrame_(
+                    Foundation.NSMakeRect(self.card_width - 125, 1, 100, 28))
                 config_btn5.setTitle_("配置")
                 config_btn5.setBezelStyle_(AppKit.NSBezelStyleRounded)
                 config_btn5.setTarget_(self)
@@ -344,7 +415,9 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         else:
             empty = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, y_row5, 200, 20))
             empty.setStringValue_("暂无资产配置")
-            empty.setBezeled_(False); empty.setDrawsBackground_(False); empty.setEditable_(False)
+            empty.setBezeled_(False)
+            empty.setDrawsBackground_(False)
+            empty.setEditable_(False)
             empty.setFont_(AppKit.NSFont.systemFontOfSize_(12))
             card5.addSubview_(empty)
         content.addSubview_(card5)
@@ -356,11 +429,6 @@ class GlobalSettingsWindow(AppKit.NSWindow):
             content.addSubview_(self.agent_card)
             y += self.agent_card.frame().size.height + 10
 
-        # 调整内容视图和窗口高度以适应内容
-        final_height = max(780, y + 20)
-        content.setFrame_(Foundation.NSMakeRect(0, 0, 680, final_height))
-        self.setFrame_display_animate_(Foundation.NSMakeRect(self.frame().origin.x, self.frame().origin.y, 700, final_height + 40), True, False)
-
         # ---------- 7. PPT 模板卡片 ----------
         ppt_templates = config.get("ppt", {}).get("templates", [])
         ppt_card_height = 80 + max(len(ppt_templates), 1) * 30
@@ -371,8 +439,8 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         card_ppt.layer().setBorderColor_(self.border_light)
         card_ppt.layer().setCornerRadius_(8)
         card_header(card_ppt, "PPT 模板")
-        # 右上角“新增PPT”按钮
-        add_ppt_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(self.card_width - 110, ppt_card_height - 35, 100, 28))
+        add_ppt_btn = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(self.card_width - 110, ppt_card_height - 35, 100, 28))
         add_ppt_btn.setTitle_("新增PPT")
         add_ppt_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
         add_ppt_btn.setTarget_(self)
@@ -385,14 +453,14 @@ class GlobalSettingsWindow(AppKit.NSWindow):
                 name = tmpl.get("name", "未命名")
                 file_name = tmpl.get("file", "")
                 info = f"{name}  ({file_name})"
-                # 模板名称标签
                 label = AppKit.NSTextField.alloc().initWithFrame_(
                     Foundation.NSMakeRect(15, y_off - i * 30, self.card_width - 130, 20))
                 label.setStringValue_(info)
-                label.setBezeled_(False); label.setDrawsBackground_(False); label.setEditable_(False)
+                label.setBezeled_(False)
+                label.setDrawsBackground_(False)
+                label.setEditable_(False)
                 label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
                 card_ppt.addSubview_(label)
-                # 配置按钮
                 config_btn = AppKit.NSButton.alloc().initWithFrame_(
                     Foundation.NSMakeRect(self.card_width - 110, y_off - i * 30 - 2, 90, 22))
                 config_btn.setTitle_("配置")
@@ -400,24 +468,101 @@ class GlobalSettingsWindow(AppKit.NSWindow):
                 config_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
                 config_btn.setTarget_(self)
                 config_btn.setAction_("openPPTConfig:")
-                config_btn.setRepresentedObject_(str(i))  # 存储模板索引
+                config_btn.setRepresentedObject_(str(i))
                 card_ppt.addSubview_(config_btn)
         else:
             empty = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, y_off, 200, 20))
             empty.setStringValue_("暂无 PPT 模板")
-            empty.setBezeled_(False); empty.setDrawsBackground_(False); empty.setEditable_(False)
+            empty.setBezeled_(False)
+            empty.setDrawsBackground_(False)
+            empty.setEditable_(False)
             empty.setFont_(AppKit.NSFont.systemFontOfSize_(12))
             card_ppt.addSubview_(empty)
 
         content.addSubview_(card_ppt)
         y += ppt_card_height + 10
 
-        # 调整内容视图和窗口高度以适应内容（移到所有卡片之后）
+        # ---------- 8. Excel 模板卡片 ----------
+        from excel_report.template_manager import TemplateManager
+        template_dir = config.get("excel_report", {}).get("template_dir", "excel_templates")
+        tm = TemplateManager(template_dir)
+        excel_templates = tm.list_templates()
+
+        excel_card_height = 80 + max(len(excel_templates), 1) * 30
+        card_excel = AppKit.NSView.alloc().initWithFrame_(
+            Foundation.NSMakeRect(10, y, self.card_width, excel_card_height))
+        card_excel.setWantsLayer_(True)
+        card_excel.layer().setBackgroundColor_(self.bg_gray)
+        card_excel.layer().setBorderWidth_(0.5)
+        card_excel.layer().setBorderColor_(self.border_light)
+        card_excel.layer().setCornerRadius_(8)
+        card_header(card_excel, "📊 Excel 模板")
+        add_excel_btn = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(self.card_width - 110, excel_card_height - 35, 100, 28))
+        add_excel_btn.setTitle_("新增模板")
+        add_excel_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
+        add_excel_btn.setTarget_(self)
+        add_excel_btn.setAction_("addExcelTemplate:")
+        card_excel.addSubview_(add_excel_btn)
+
+        y_off_excel = excel_card_height - 60
+        if excel_templates:
+            for i, tmpl in enumerate(excel_templates):
+                name = tmpl.get("name", "未命名")
+                file_name = tmpl.get("filename", "")
+                output_format = tmpl.get("output_format", "md")
+                output_path = tmpl.get("output_path", "默认")
+                info = f"{name}  ({file_name} | 输出: {output_format} → {output_path})"
+                label = AppKit.NSTextField.alloc().initWithFrame_(
+                    Foundation.NSMakeRect(15, y_off_excel - i * 30, self.card_width - 130, 20))
+                label.setStringValue_(info)
+                label.setBezeled_(False)
+                label.setDrawsBackground_(False)
+                label.setEditable_(False)
+                label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+                card_excel.addSubview_(label)
+                config_btn = AppKit.NSButton.alloc().initWithFrame_(
+                    Foundation.NSMakeRect(self.card_width - 110, y_off_excel - i * 30 - 2, 90, 22))
+                config_btn.setTitle_("配置")
+                config_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
+                config_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+                config_btn.setTarget_(self)
+                config_btn.setAction_("openExcelConfig:")
+                config_btn.setRepresentedObject_(str(i))
+                card_excel.addSubview_(config_btn)
+        else:
+            empty = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(15, y_off_excel, 200, 20))
+            empty.setStringValue_("暂无 Excel 模板")
+            empty.setBezeled_(False)
+            empty.setDrawsBackground_(False)
+            empty.setEditable_(False)
+            empty.setFont_(AppKit.NSFont.systemFontOfSize_(12))
+            card_excel.addSubview_(empty)
+
+        content.addSubview_(card_excel)
+        y += excel_card_height + 10
+
+        # 调整内容视图高度
         final_height = max(780, y + 20)
         content.setFrame_(Foundation.NSMakeRect(0, 0, 680, final_height))
-        self.setFrame_display_animate_(Foundation.NSMakeRect(self.frame().origin.x, self.frame().origin.y, 700, final_height + 40), True, False)
 
-        self.setContentView_(content)
+        # 将内容视图放入滚动视图
+        scroll_view.setDocumentView_(content)
+
+        # 替换窗口内容视图
+        old_content = self.contentView()
+        if old_content:
+            for sub in old_content.subviews():
+                sub.removeFromSuperview()
+            old_content.addSubview_(scroll_view)
+        else:
+            self.setContentView_(scroll_view)
+
+        # 设置窗口初始大小
+        self.setFrame_display_animate_(
+            Foundation.NSMakeRect(self.frame().origin.x, self.frame().origin.y, 700, 700),
+            True, False
+        )
 
     def numberOfRowsInTableView_(self, table):
         if table == self.ppt_table_view:
@@ -491,21 +636,27 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         view = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 300, 100))
         id_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(0, 75, 60, 24))
         id_label.setStringValue_("ID:")
-        id_label.setBezeled_(False); id_label.setDrawsBackground_(False); id_label.setEditable_(False)
+        id_label.setBezeled_(False);
+        id_label.setDrawsBackground_(False);
+        id_label.setEditable_(False)
         view.addSubview_(id_label)
         id_input = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(65, 72, 220, 24))
         view.addSubview_(id_input)
 
         name_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(0, 45, 60, 24))
         name_label.setStringValue_("名称:")
-        name_label.setBezeled_(False); name_label.setDrawsBackground_(False); name_label.setEditable_(False)
+        name_label.setBezeled_(False);
+        name_label.setDrawsBackground_(False);
+        name_label.setEditable_(False)
         view.addSubview_(name_label)
         name_input = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(65, 42, 220, 24))
         view.addSubview_(name_input)
 
         type_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(0, 15, 60, 24))
         type_label.setStringValue_("类型:")
-        type_label.setBezeled_(False); type_label.setDrawsBackground_(False); type_label.setEditable_(False)
+        type_label.setBezeled_(False);
+        type_label.setDrawsBackground_(False);
+        type_label.setEditable_(False)
         view.addSubview_(type_label)
         type_popup = AppKit.NSPopUpButton.alloc().initWithFrame_(Foundation.NSMakeRect(65, 10, 150, 24))
         type_popup.addItemsWithTitles_(["子Agent", "主Agent"])
@@ -537,74 +688,6 @@ class GlobalSettingsWindow(AppKit.NSWindow):
             save_config(config)
             # 调用模块函数刷新卡片
             refresh_agent_card(self)
-
-    def addPPT_(self, sender):
-        panel = AppKit.NSOpenPanel.openPanel()
-        panel.setCanChooseFiles_(True)
-        panel.setAllowedFileTypes_(["pptx"])
-        panel.setAllowsMultipleSelection_(False)
-        if panel.runModal() != AppKit.NSModalResponseOK:
-            return
-        file_path = panel.URLs()[0].path()
-        config = load_config()
-        ppt_conf = config.setdefault("ppt", {})
-        template_dir = ppt_conf.get("template_dir", "ppt_templates")
-        os.makedirs(template_dir, exist_ok=True)
-
-        # 自动使用文件名作为模板名称和子目录名
-        import re
-        base_name = os.path.splitext(os.path.basename(file_path))[0]
-        tmpl_name = re.sub(r'[\\/*?:"<>|]', '_', base_name)
-        tmpl_subdir = os.path.join(template_dir, tmpl_name)
-        os.makedirs(tmpl_subdir, exist_ok=True)
-        dest = os.path.join(tmpl_subdir, "template.pptx")
-        shutil.copy(file_path, dest)
-
-        # 提取版式信息
-        layouts = self._extract_ppt_layouts(dest)
-        new_tmpl = {
-            "name": tmpl_name,
-            "file": f"{tmpl_name}/template.pptx",
-            "layouts": layouts
-        }
-        templates = ppt_conf.setdefault("templates", [])
-        templates.append(new_tmpl)
-        save_config(config)
-
-        # 刷新界面
-        self._rebuildUI()
-
-        # 弹窗提示上传成功并建议生成缩略图
-        alert = AppKit.NSAlert.alloc().init()
-        alert.setMessageText_("模板已添加")
-        alert.setInformativeText_(f"模板“{tmpl_name}”已保存，建议进入“配置”点击“刷新缩略图”生成版式预览。")
-        alert.addButtonWithTitle_("好的")
-        alert.runModal()
-
-    def editPPT_(self, sender):
-        row = self.ppt_table_view.selectedRow()
-        if row < 0:
-            return
-        config = load_config()
-        templates = config.get("ppt", {}).get("templates", [])
-        if row < len(templates):
-            tmpl = templates[row]
-            # 打开配置窗口
-            from ppt_config_window import PPTConfigWindow
-            win = PPTConfigWindow.alloc().initWithTemplate_row_(tmpl, row)
-            win.setReleasedWhenClosed_(False)
-            win.makeKeyAndOrderFront_(None)
-
-    def deletePPT_(self, sender):
-        row = self.ppt_table_view.selectedRow()
-        if row < 0:
-            return
-        config = load_config()
-        templates = config.get("ppt", {}).get("templates", [])
-        if row < len(templates):
-            del templates[row]
-            save_config(config)
-            self.ppt_table_view.reloadData()
 
     def _extract_ppt_layouts(self, file_path):
         """从 pptx 文件中提取所有版式及占位符信息，关键词默认使用占位符默认文本"""
@@ -682,7 +765,7 @@ class GlobalSettingsWindow(AppKit.NSWindow):
         new_tmpl = {
             "name": tmpl_name,
             "file": f"{tmpl_name}/template.pptx",
-            "config_file": config_file_rel  # 新增
+            "config_file": config_file_rel
         }
         templates = ppt_conf.setdefault("templates", [])
         templates.append(new_tmpl)
@@ -707,28 +790,132 @@ class GlobalSettingsWindow(AppKit.NSWindow):
             if row < len(templates):
                 tmpl = templates[row]
                 from ppt_config_window import PPTConfigWindow
-                # 确保 PPTConfigWindow 的 init 方法能正确执行，即使版式为空也能显示
                 win = PPTConfigWindow.alloc().initWithTemplate_row_(tmpl, row)
                 if win is None:
                     print("[PPTConfig] 窗口创建失败，initWithTemplate_row_ 返回 None")
                     return
                 win.setReleasedWhenClosed_(False)
-                # 设置窗口关闭后自动刷新全局设置（通过通知或代理，这里简单起见不刷新）
                 win.makeKeyAndOrderFront_(None)
         except Exception as e:
             import traceback
             print("[PPTConfig] 打开配置窗口失败：")
             traceback.print_exc()
 
-    def deletePPT_(self, sender):
-        """删除选中的模板（如果以后需要）"""
-        pass  # 先不实现，可后续添加
-
     def _rebuildUI(self):
         """移除旧内容视图，重新构建整个界面，以反映配置更改。"""
-        # 获取当前内容视图并清空子视图
+        print("[DEBUG] _rebuildUI 被调用")
+        # 获取当前内容视图
         content = self.contentView()
-        for sub in content.subviews():
-            sub.removeFromSuperview()
-        # 重新调用 _buildUI（注意：self.content 会被重新赋值，但没关系）
+        if content:
+            # 移除所有子视图
+            for sub in content.subviews():
+                sub.removeFromSuperview()
+        # 重新构建 UI
         self._buildUI()
+        # 确保窗口重绘
+        self.display()
+
+    # ========== Excel 模板管理 ==========
+
+    def addExcelTemplate_(self, sender):
+        """新增 Excel 模板"""
+        panel = AppKit.NSOpenPanel.openPanel()
+        panel.setCanChooseFiles_(True)
+        panel.setAllowedFileTypes_(["xlsx", "xls"])
+        panel.setAllowsMultipleSelection_(False)
+        if panel.runModal() != AppKit.NSModalResponseOK:
+            return
+        file_path = panel.URLs()[0].path()
+        config = load_config()
+        excel_conf = config.setdefault("excel_report", {})
+        template_dir = excel_conf.get("template_dir", "excel_templates")
+        os.makedirs(template_dir, exist_ok=True)
+
+        import re
+        from datetime import datetime
+        base_name = os.path.splitext(os.path.basename(file_path))[0]
+        tmpl_name = re.sub(r'[\\/*?:"<>|]', '_', base_name)
+
+        # 检查是否已存在同名模板
+        from excel_report.template_manager import TemplateManager
+        tm = TemplateManager(template_dir)
+        existing = tm.get_template_by_name(tmpl_name)
+
+        if existing:
+            # 提示是否覆盖
+            alert = AppKit.NSAlert.alloc().init()
+            alert.setMessageText_(f"模板「{tmpl_name}」已存在")
+            alert.setInformativeText_("是否用新文件覆盖旧模板？")
+            alert.addButtonWithTitle_("覆盖")
+            alert.addButtonWithTitle_("取消")
+            if alert.runModal() != AppKit.NSAlertFirstButtonReturn:
+                return
+            # 覆盖模式
+            tm.add_template(file_path, tmpl_name, overwrite=True)
+        else:
+            # 新增模式
+            tm.add_template(file_path, tmpl_name, overwrite=False)
+
+        # ✅ 发送通知刷新界面
+        Foundation.NSNotificationCenter.defaultCenter().postNotificationName_object_(
+            'ExcelTemplateChanged', None
+        )
+
+        self._rebuildUI()
+
+        alert = AppKit.NSAlert.alloc().init()
+        alert.setMessageText_("模板已添加")
+        alert.setInformativeText_(f"模板“{tmpl_name}”已保存")
+        alert.addButtonWithTitle_("好的")
+        alert.runModal()
+
+    def openExcelConfig_(self, sender):
+        """打开 Excel 模板配置窗口"""
+        idx_str = sender.representedObject()
+        print(f"[DEBUG] openExcelConfig_ 被调用, idx_str={idx_str}")
+        if idx_str is None:
+            print("[DEBUG] idx_str 为 None，退出")
+            return
+        try:
+            row = int(idx_str)
+            print(f"[DEBUG] row={row}")
+
+            # ✅ 从 templates_meta.json 读取模板列表
+            from excel_report.template_manager import TemplateManager
+            config = load_config()
+            template_dir = config.get("excel_report", {}).get("template_dir", "excel_templates")
+            tm = TemplateManager(template_dir)
+            templates = tm.list_templates()
+            print(f"[DEBUG] templates 数量: {len(templates)}")
+
+            if row < len(templates):
+                tmpl = templates[row]
+                print(f"[DEBUG] 模板名称: {tmpl.get('name')}")
+                from excel_template_config_window import ExcelTemplateConfigWindow
+                print("[DEBUG] 导入 ExcelTemplateConfigWindow 成功")
+                win = ExcelTemplateConfigWindow.alloc().initWithTemplate_row_(tmpl, row)
+                print(f"[DEBUG] 窗口创建结果: {win}")
+                if win is None:
+                    print("[DEBUG] 窗口创建失败，返回 None")
+                    alert = AppKit.NSAlert.alloc().init()
+                    alert.setMessageText_("打开配置失败")
+                    alert.setInformativeText_("Excel 模板配置窗口创建失败，请查看终端日志。")
+                    alert.addButtonWithTitle_("好的")
+                    alert.runModal()
+                    return
+                win.setReleasedWhenClosed_(False)
+                win.makeKeyAndOrderFront_(None)
+                print("[DEBUG] 窗口已显示")
+            else:
+                print(f"[DEBUG] row {row} 超出模板范围")
+        except Exception as e:
+            import traceback
+            print(f"[ERROR] openExcelConfig_ 失败: {e}")
+            traceback.print_exc()
+
+    def windowWillClose_(self, notification):
+        """窗口关闭时移除通知监听"""
+        print("[DEBUG] GlobalSettingsWindow 关闭，移除通知监听")
+        Foundation.NSNotificationCenter.defaultCenter().removeObserver_name_object_(
+            self, 'ExcelTemplateChanged', None
+        )
