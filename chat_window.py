@@ -624,6 +624,7 @@ class ChatWindow(AppKit.NSObject):
         # ✅ 1. 多轮活跃技能检查
         active_skill = self.agent_dispatcher.get_active_skill(session_id)
         if active_skill:
+            print(f"[DEBUG] 发现活跃技能: {active_skill.__class__.__name__}")
             start_time = time.time()
             try:
                 success, reply, data = active_skill.execute(text, self)
@@ -679,6 +680,8 @@ class ChatWindow(AppKit.NSObject):
                 self.agent_dispatcher.clear_active_skill(session_id)
             self.is_sending = False
             return
+        else:
+            print(f"[DEBUG] 没有活跃技能")
 
         # ✅ 2. PPT 技能特殊处理
         ppt_skill = None

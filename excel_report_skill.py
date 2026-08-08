@@ -1,6 +1,6 @@
 """
 Excel 报表生成 Skill
-支持多模板、多格式输出
+支持多模板、多格式输出、快捷一键生成
 """
 
 import os
@@ -89,6 +89,14 @@ class ExcelReportSkill(BaseSkill):
         self._refresh_config()
         session_id = getattr(chat_window, 'current_session_id', 'default')
 
+        # ✅ 检查是否为活跃技能的直接输入（不以 @报表 开头）
+        if not user_text.strip().startswith(self.trigger):
+            state = self._get_state(session_id)
+            if state.get('pending_action') == 'quick_generate_confirm':
+                print(f"[DEBUG] 活跃技能直接输入: {user_text}")
+                return self._handle_confirm(user_text.strip(), session_id, chat_window)
+            return self._show_help(session_id)
+
         # 解析命令
         content = user_text[len(self.trigger):].strip()
         if not content:
@@ -97,10 +105,6 @@ class ExcelReportSkill(BaseSkill):
         # 解析：@报表 模板名 操作
         parts = content.split()
         command = parts[0].lower()
-
-        print(f"[DEBUG] content = {content}")
-        print(f"[DEBUG] parts = {parts}")
-        print(f"[DEBUG] command = {command}")
 
         # 命令路由
         if command == "列表" or command == "list":
@@ -147,20 +151,38 @@ class ExcelReportSkill(BaseSkill):
                 return False, "请指定模板名称：@报表 生成 模板名称", None
             return self._handle_generate(session_id, parts[1], chat_window)
 
-        # ✅ 新增：录入命令
         elif command == "录入" or command == "input":
             if len(parts) < 2:
                 return False, "请提供数据：@报表 录入 字段1=值1,字段2=值2", None
             return self._handle_manual_input(session_id, " ".join(parts[1:]))
 
+        elif command == "确认" or command == "confirm":
+            # 处理快捷生成的确认
+            state = self._get_state(session_id)
+            if state.get('pending_action') == 'quick_generate_confirm':
+                choice = parts[1] if len(parts) > 1 else ''
+                return self._handle_confirm(choice, session_id, chat_window)
+            else:
+                return False, "⚠️ 没有待处理的生成请求", None
+
         else:
-            # 没有命令时，尝试匹配模板名称直接进入
+            # ✅ 检查是否为 "模板名 数据" 格式（快捷生成）
             templates = self.template_manager.list_templates()
+            matched_template = None
             for t in templates:
                 if t["name"] == command:
-                    return self._handle_template_selected(session_id, command, chat_window)
+                    matched_template = t
+                    break
 
-            return self._show_help(session_id)
+            if matched_template and len(parts) >= 2:
+                # 格式：@报表 模板名 数据
+                data_str = " ".join(parts[1:])
+                return self._handle_quick_generate(session_id, command, data_str, chat_window)
+            elif matched_template:
+                # 格式：@报表 模板名（无数据，进入选择状态）
+                return self._handle_template_selected(session_id, command, chat_window)
+            else:
+                return self._show_help(session_id)
 
     # =========================================================
     # 帮助信息
@@ -180,6 +202,8 @@ class ExcelReportSkill(BaseSkill):
             "  `@报表 上传数据 /path/to/数据.xlsx`  上传数据（需先选择模板）",
             "  `@报表 录入 字段1=值1,字段2=值2`  手工录入数据",
             "  `@报表 生成 模板名`              生成报表",
+            "  `@报表 模板名 数据`              快捷一键生成",
+            "  `@报表 确认 1/2/3`              快捷生成确认",
             "",
             "**快捷方式：**",
             "  `@报表 模板名`                  选择并进入该模板",
@@ -194,43 +218,26 @@ class ExcelReportSkill(BaseSkill):
 
     def _handle_upload_template(self, session_id, file_path, output_format="md", output_path=None):
         """上传模板"""
-        print(f"[DEBUG] ========== _handle_upload_template 被调用 ==========")
-        print(f"[DEBUG] file_path = {file_path}")
-        print(f"[DEBUG] output_format = {output_format}")
-        print(f"[DEBUG] output_path = {output_path}")
-
         file_path = normalize_path(file_path)
-        print(f"[DEBUG] normalize_path 后: {file_path}")
 
         if not os.path.exists(file_path):
-            print(f"[DEBUG] 文件不存在，返回错误")
             return False, f"⚠️ 文件不存在：{file_path}", None
 
         if not file_path.endswith(('.xlsx', '.xls')):
-            print(f"[DEBUG] 文件格式不正确")
             return False, "⚠️ 请上传 .xlsx 或 .xls 格式的 Excel 文件", None
 
-        print(f"[DEBUG] 开始解析模板...")
         try:
             template_info = self.template_manager.parse_template(file_path)
-            print(f"[DEBUG] 解析成功，input_fields: {len(template_info.get('input_fields', []))}")
         except Exception as e:
-            print(f"[ERROR] 解析失败: {e}")
-            import traceback
-            traceback.print_exc()
             return False, f"⚠️ 模板解析失败：{str(e)}", None
 
         base_name = os.path.splitext(os.path.basename(file_path))[0]
-        print(f"[DEBUG] base_name = {base_name}")
-
-        print(f"[DEBUG] 调用 add_template...")
         template_id = self.template_manager.add_template(
             file_path,
             base_name,
             output_format=output_format,
             output_path=output_path
         )
-        print(f"[DEBUG] add_template 返回: {template_id}")
 
         state = self._get_state(session_id)
         state['current_template_id'] = template_id
@@ -257,8 +264,8 @@ class ExcelReportSkill(BaseSkill):
         lines.append(f"  2. 或录入数据：`@报表 录入 字段1=值1,字段2=值2`")
         lines.append(f"  3. 或修改配置：`@报表 配置 {base_name} 格式=md`")
         lines.append(f"  4. 生成报表：`@报表 生成 {base_name}`")
+        lines.append(f"  5. 快捷生成：`@报表 {base_name} 数据`")
 
-        print(f"[DEBUG] ========== _handle_upload_template 完成 ==========")
         return True, "\n".join(lines), None
 
     def _handle_delete_template(self, session_id, template_name):
@@ -271,6 +278,9 @@ class ExcelReportSkill(BaseSkill):
     def _handle_list_templates(self, session_id):
         """列出所有模板"""
         templates = self.template_manager.list_templates()
+        print(f"[DEBUG] list_templates 返回: {len(templates)} 个模板")
+        for t in templates:
+            print(f"[DEBUG]   - {t.get('name')}")
 
         if not templates:
             return True, "📋 暂无模板，请先上传：`@报表 上传模板 /path/to/模板.xlsx`", None
@@ -278,11 +288,12 @@ class ExcelReportSkill(BaseSkill):
         lines = ["📋 **已保存的模板：**", ""]
         for i, t in enumerate(templates, 1):
             lines.append(f"**{i}. {t['name']}**")
-            lines.append(f"  - 输入字段：{', '.join([f['name'] for f in t.get('input_fields', [])])}")
+            input_names = [f['name'] for f in t.get('input_fields', [])]
+            lines.append(f"  - 输入字段：{', '.join(input_names) if input_names else '（未识别）'}")
             lines.append(f"  - 输出格式：{t.get('output_format', 'md')}")
             lines.append(f"  - 输出路径：{t.get('output_path', '默认')}")
             lines.append("")
-        lines.append("💡 使用：`@报表 生成 模板名`")
+        lines.append("💡 使用：`@报表 生成 模板名` 或 `@报表 模板名 数据`")
         return True, "\n".join(lines), None
 
     def _handle_configure_template(self, session_id, template_name, output_format=None, output_path=None):
@@ -339,6 +350,7 @@ class ExcelReportSkill(BaseSkill):
         lines.append(f"  2. 或录入数据：`@报表 录入 字段1=值1,字段2=值2`")
         lines.append(f"  3. 或配置模板：`@报表 配置 {template_name}`")
         lines.append(f"  4. 生成报表：`@报表 生成 {template_name}`")
+        lines.append(f"  5. 快捷生成：`@报表 {template_name} 数据`")
 
         return True, "\n".join(lines), None
 
@@ -397,7 +409,67 @@ class ExcelReportSkill(BaseSkill):
         return True, "\n".join(lines), None
 
     # =========================================================
-    # 手工录入数据（新增）
+    # 快捷一键生成
+    # =========================================================
+
+    def _handle_quick_generate(self, session_id, template_name, data_str, chat_window):
+        """快捷生成：一步完成数据录入和生成"""
+        import pandas as pd
+
+        info = self.template_manager.get_template_info(template_name)
+        if not info:
+            return False, f"⚠️ 模板不存在：{template_name}", None
+
+        records = self._parse_manual_data(data_str, info.get('input_fields', []))
+        if records is None:
+            return False, "⚠️ 数据格式错误，请使用：字段1=值1,字段2=值2", None
+
+        if not records:
+            return False, "⚠️ 未解析到有效数据", None
+
+        df = pd.DataFrame(records)
+
+        state = self._get_state(session_id)
+        timestamp = get_timestamp()
+        data_path = self.data_loader.save_data(df, self.data_dir, template_name, timestamp)
+        state['data_file'] = data_path
+        state['current_template_name'] = template_name
+        state['state'] = self.STATE_WAIT_CONFIRM
+
+        preview = self.data_loader.preview_data(df)
+
+        lines = [
+            f"📊 识别到模板「**{template_name}**」",
+            "",
+            "📋 **数据预览：**",
+            preview,
+            "",
+            "💡 **请选择：**",
+            "  1. ✅ 确认生成报表",
+            "  2. 📝 继续录入数据",
+            "  3. ❌ 取消",
+            "",
+            "请输入数字 1、2 或 3"
+        ]
+
+        state['pending_action'] = 'quick_generate_confirm'
+        state['pending_data'] = {
+            'df': df,
+            'preview': preview,
+            'data_path': data_path
+        }
+
+        # ✅ 注册为活跃技能
+        if hasattr(chat_window, 'agent_dispatcher'):
+            chat_window.agent_dispatcher.register_active_skill(session_id, self)
+            print(f"[DEBUG] ExcelReportSkill 已注册为活跃技能, session_id={session_id}")
+        else:
+            print(f"[DEBUG] chat_window 没有 agent_dispatcher 属性")
+
+        return True, "\n".join(lines), None
+
+    # =========================================================
+    # 手工录入数据
     # =========================================================
 
     def _handle_manual_input(self, session_id, data_str):
@@ -411,7 +483,6 @@ class ExcelReportSkill(BaseSkill):
         if not info:
             return False, f"⚠️ 模板不存在：{template_name}", None
 
-        # 解析数据
         records = self._parse_manual_data(data_str, info.get('input_fields', []))
         if records is None:
             return False, "⚠️ 数据格式错误，请使用：字段1=值1,字段2=值2", None
@@ -419,11 +490,9 @@ class ExcelReportSkill(BaseSkill):
         if not records:
             return False, "⚠️ 未解析到有效数据", None
 
-        # 构建 DataFrame
         import pandas as pd
         df = pd.DataFrame(records)
 
-        # 保存数据
         timestamp = get_timestamp()
         data_path = self.data_loader.save_data(df, self.data_dir, template_name, timestamp)
 
@@ -454,7 +523,6 @@ class ExcelReportSkill(BaseSkill):
 
         # 方式1: key=value,key2=value2 格式
         if '=' in data_str and ',' in data_str:
-            # 先按 ; 分行
             lines = data_str.split(';') if ';' in data_str else [data_str]
             for line in lines:
                 record = {}
@@ -493,10 +561,6 @@ class ExcelReportSkill(BaseSkill):
             if records:
                 return records
 
-        # 方式4: 单行值序列
-        if ',' not in data_str and '=' not in data_str:
-            return None
-
         return records if records else None
 
     # =========================================================
@@ -504,7 +568,58 @@ class ExcelReportSkill(BaseSkill):
     # =========================================================
 
     def _handle_generate(self, session_id, template_name, chat_window):
-        """生成报表"""
+        """生成报表（入口）"""
+        state = self._get_state(session_id)
+
+        info = self.template_manager.get_template_info(template_name)
+        if not info:
+            return False, f"⚠️ 模板不存在：{template_name}，请先上传", None
+
+        data_file = state.get('data_file')
+        if not data_file or not os.path.exists(data_file):
+            return False, f"⚠️ 未找到数据文件，请先录入数据", None
+
+        return self._execute_generate(session_id, template_name, chat_window)
+
+    def _handle_confirm(self, text, session_id, chat_window):
+        """处理快捷生成的确认"""
+        state = self._get_state(session_id)
+
+        # ✅ 检查是否有待处理的快捷生成请求
+        if state.get('pending_action') == 'quick_generate_confirm':
+            choice = text.strip()
+            if choice == '1':
+                # 确认生成
+                template_name = state.get('current_template_name')
+                if not template_name:
+                    return False, "⚠️ 模板名称丢失，请重新选择模板", None
+                # ✅ 清除活跃技能
+                if hasattr(chat_window, 'agent_dispatcher'):
+                    chat_window.agent_dispatcher.clear_active_skill(session_id)
+                return self._execute_generate(session_id, template_name, chat_window)
+            elif choice == '2':
+                # 继续录入
+                state['pending_action'] = None
+                state['state'] = self.STATE_WAIT_DATA_UPLOAD
+                # ✅ 清除活跃技能
+                if hasattr(chat_window, 'agent_dispatcher'):
+                    chat_window.agent_dispatcher.clear_active_skill(session_id)
+                return True, "📝 请继续录入数据：`@报表 录入 字段1=值1,字段2=值2`\n录入完成后输入 `@报表 生成`", None
+            elif choice == '3':
+                # 取消
+                self._clear_session(session_id)
+                # ✅ 清除活跃技能
+                if hasattr(chat_window, 'agent_dispatcher'):
+                    chat_window.agent_dispatcher.clear_active_skill(session_id)
+                return True, "✅ 已取消生成", None
+            else:
+                return False, "⚠️ 请输入 1、2 或 3", None
+
+        # 没有待处理的请求
+        return False, "⚠️ 没有待处理的生成请求", None
+
+    def _execute_generate(self, session_id, template_name, chat_window):
+        """执行生成（核心逻辑）"""
         info = self.template_manager.get_template_info(template_name)
         if not info:
             return False, f"⚠️ 模板不存在：{template_name}，请先上传", None
@@ -512,7 +627,7 @@ class ExcelReportSkill(BaseSkill):
         state = self._get_state(session_id)
         data_file = state.get('data_file')
         if not data_file or not os.path.exists(data_file):
-            return False, f"⚠️ 未找到数据文件，请先录入数据：`@报表 录入 字段1=值1,字段2=值2`", None
+            return False, f"⚠️ 未找到数据文件，请先录入数据", None
 
         try:
             df = self.data_loader.load_data_file(data_file)
@@ -532,33 +647,24 @@ class ExcelReportSkill(BaseSkill):
         full_output_path = os.path.join(output_path, filename)
 
         try:
-            # 加载模板
             wb = self.engine.load_template(info['file_path'])
-
-            # 写入数据
             self.engine.write_data(wb, df, info.get('input_fields', []))
-
-            # 触发计算
             self.engine.calculate(wb)
 
-            # 读取结果（如果是 Excel 格式，直接保存 wb）
             if output_format == 'xlsx':
-                # ✅ Excel 格式：直接保存 Workbook
                 output_file = self.renderer.render(wb, output_format, full_output_path, template_name=template_name)
             else:
-                # 其他格式：读取结果后渲染
                 results = self.engine.read_output(wb, info.get('output_fields', []))
-                output_file = self.renderer.render(
-                    results,
-                    output_format,
-                    full_output_path,
-                    template_name=template_name
-                )
+                output_file = self.renderer.render(results, output_format, full_output_path, template_name=template_name)
 
         except Exception as e:
             import traceback
             traceback.print_exc()
             return False, f"⚠️ 生成失败：{str(e)}", None
+
+        # ✅ 清除活跃技能
+        if hasattr(chat_window, 'agent_dispatcher'):
+            chat_window.agent_dispatcher.clear_active_skill(session_id)
 
         self._clear_session(session_id)
 
@@ -579,7 +685,9 @@ class ExcelReportSkill(BaseSkill):
                 'current_template_id': None,
                 'current_template_name': None,
                 'data_file': None,
-                'data': None
+                'data': None,
+                'pending_action': None,
+                'pending_data': None
             }
         return self._sessions[session_id]
 
