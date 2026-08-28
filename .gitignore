@@ -46,3 +46,16 @@ Thumbs.db
 *.tmp
 *.temp
 *.bak
+
+# Excel 报表数据（本地测试数据）
+excel_data/
+excel_templates/
+*.xlsx
+*.xls
+
+# PPT 缩略图（自动生成）
+ppt_templates/*/thumbnails/
+*.png
+
+# 工作辅助目录
+.workbuddy/
