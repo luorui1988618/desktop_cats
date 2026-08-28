@@ -569,16 +569,37 @@ class ExcelReportSkill(BaseSkill):
 
     def _handle_generate(self, session_id, template_name, chat_window):
         """生成报表（入口）"""
-        state = self._get_state(session_id)
-
+        # ✅ 直接从 TemplateManager 获取最新数据
         info = self.template_manager.get_template_info(template_name)
         if not info:
             return False, f"⚠️ 模板不存在：{template_name}，请先上传", None
 
+        # ✅ 检查 Sheet 名称是否匹配
+        file_path = info.get('file_path')
+        if file_path and os.path.exists(file_path):
+            try:
+                from openpyxl import load_workbook
+                wb = load_workbook(file_path, data_only=False)
+                actual_sheet_names = set(wb.sheetnames)
+
+                stored_sheets = set()
+                for field in info.get('input_fields', []):
+                    sheet = field.get('sheet', '')
+                    if sheet:
+                        stored_sheets.add(sheet)
+
+                if stored_sheets and not stored_sheets.issubset(actual_sheet_names):
+                    missing = stored_sheets - actual_sheet_names
+                    return False, f"⚠️ 模板中的 Sheet 名称已变更（{', '.join(missing)} 不存在），请在模板配置窗口中点击「更新模板」后重试。", None
+            except Exception as e:
+                print(f"[INFO] 模板检查失败: {e}")
+
+        state = self._get_state(session_id)
         data_file = state.get('data_file')
         if not data_file or not os.path.exists(data_file):
             return False, f"⚠️ 未找到数据文件，请先录入数据", None
 
+        # ✅ 调用 _execute_generate 生成
         return self._execute_generate(session_id, template_name, chat_window)
 
     def _handle_confirm(self, text, session_id, chat_window):
@@ -620,9 +641,12 @@ class ExcelReportSkill(BaseSkill):
 
     def _execute_generate(self, session_id, template_name, chat_window):
         """执行生成（核心逻辑）"""
+        # ✅ 重新获取最新信息（确保数据最新）
         info = self.template_manager.get_template_info(template_name)
         if not info:
             return False, f"⚠️ 模板不存在：{template_name}，请先上传", None
+
+        print(f"[DEBUG] _execute_generate 使用的 input_fields: {info.get('input_fields', [])}")
 
         state = self._get_state(session_id)
         data_file = state.get('data_file')
@@ -655,7 +679,8 @@ class ExcelReportSkill(BaseSkill):
                 output_file = self.renderer.render(wb, output_format, full_output_path, template_name=template_name)
             else:
                 results = self.engine.read_output(wb, info.get('output_fields', []))
-                output_file = self.renderer.render(results, output_format, full_output_path, template_name=template_name)
+                output_file = self.renderer.render(results, output_format, full_output_path,
+                                                   template_name=template_name)
 
         except Exception as e:
             import traceback

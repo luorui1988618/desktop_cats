@@ -12,8 +12,8 @@ from config import load_config, save_config
 class ExcelTemplateConfigWindow(AppKit.NSWindow):
     def initWithTemplate_row_(self, template, row):
         import traceback
-        print(f"[DEBUG] ExcelTemplateConfigWindow.initWithTemplate_row_ 被调用")
-        print(f"[DEBUG] template={template.get('name') if template else 'None'}, row={row}")
+        # print(f"[DEBUG] ExcelTemplateConfigWindow.initWithTemplate_row_ 被调用")
+        # print(f"[DEBUG] template={template.get('name') if template else 'None'}, row={row}")
         try:
             self = objc.super(ExcelTemplateConfigWindow, self).initWithContentRect_styleMask_backing_defer_(
                 Foundation.NSMakeRect(0, 0, 600, 520),
@@ -22,7 +22,7 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
                 False
             )
             if self is None:
-                print("[DEBUG] super init 返回 None")
+                # print("[DEBUG] super init 返回 None")
                 return None
 
             self.template = template
@@ -30,13 +30,13 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
             self.setTitle_(f"⚙️ Excel 模板配置：{template.get('name', '未命名')}")
             self.setReleasedWhenClosed_(False)
 
-            print("[DEBUG] 开始构建 UI")
+            # print("[DEBUG] 开始构建 UI")
             self._buildUI()
-            print("[DEBUG] UI 构建完成")
+            # print("[DEBUG] UI 构建完成")
 
             self.center()
             self.makeKeyAndOrderFront_(None)
-            print("[DEBUG] 窗口显示完成")
+            # print("[DEBUG] 窗口显示完成")
             return self
         except Exception as e:
             print(f"[ERROR] ExcelTemplateConfigWindow 初始化失败: {e}")
@@ -44,20 +44,26 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
             return None
 
     def _buildUI(self):
-        content = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 580, 520))
+        # 窗口尺寸增加，容纳更多内容
+        content = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 720, 800))
         content.setFlipped_(True)
 
-        # ===== UI 规范常量 =====
+        # 创建滚动视图包裹内容
+        scroll_view = AppKit.NSScrollView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 720, 680))
+        scroll_view.setHasVerticalScroller_(True)
+        scroll_view.setHasHorizontalScroller_(False)
+        scroll_view.setBorderType_(AppKit.NSNoBorder)
+        scroll_view.setDrawsBackground_(False)
+        scroll_view.setDocumentView_(content)
+
+        y = 10
         margin = 20
         label_width = 80
-        field_width = 440
-        corner_radius = 6
-        padding = 8
-        line_height = 34
-        btn_height = 28
-        btn_width = 80
+        field_width = 480
 
-        y = margin
+        # =========================================================
+        # 1. 基本信息区域
+        # =========================================================
 
         def make_label(text, x, y, width=label_width, height=22):
             label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(x, y, width, height))
@@ -66,7 +72,7 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
             label.setDrawsBackground_(False)
             label.setEditable_(False)
             label.setFont_(AppKit.NSFont.systemFontOfSize_(12))
-            label.setAlignment_(AppKit.NSTextAlignmentRight)  # 文字右对齐
+            label.setAlignment_(AppKit.NSTextAlignmentRight)
             return label
 
         def make_text_field(x, y, width=field_width, height=28, value=""):
@@ -76,110 +82,72 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
             field.setStringValue_(value)
             field.setFont_(AppKit.NSFont.systemFontOfSize_(12))
             field.setBezeled_(True)
-            field.setBezelStyle_(AppKit.NSBezelStyleRounded)  # 圆角
+            field.setBezelStyle_(AppKit.NSBezelStyleRounded)
             field.setWantsLayer_(True)
-            field.layer().setCornerRadius_(corner_radius)
-            # 内容左对齐、上下居中
+            field.layer().setCornerRadius_(6)
             field.setAlignment_(AppKit.NSTextAlignmentLeft)
-            # 内边距通过设置 cell 的 padding 实现
-            cell = field.cell()
-            if cell:
-                cell.setLineBreakMode_(AppKit.NSLineBreakByTruncatingTail)
             return field
 
-        def make_scroll_view(x, y, width, height):
-            scroll = AppKit.NSScrollView.alloc().initWithFrame_(Foundation.NSMakeRect(x, y, width, height))
-            scroll.setHasVerticalScroller_(True)
-            scroll.setHasHorizontalScroller_(False)
-            scroll.setBorderType_(AppKit.NSBezelBorder)
-            scroll.setDrawsBackground_(True)
-            scroll.setBackgroundColor_(AppKit.NSColor.whiteColor())
-            scroll.setWantsLayer_(True)
-            scroll.layer().setCornerRadius_(corner_radius)
-            # 设置内边距
-            scroll.setAutohidesScrollers_(True)
-            return scroll
-
-        def make_text_view(scroll):
-            text_view = AppKit.NSTextView.alloc().initWithFrame_(scroll.bounds())
-            text_view.setEditable_(False)
-            text_view.setSelectable_(True)
-            text_view.setFont_(AppKit.NSFont.userFixedPitchFontOfSize_(11))
-            text_view.setBackgroundColor_(AppKit.NSColor.whiteColor())
-            text_view.setAlignment_(AppKit.NSTextAlignmentLeft)
-            # 设置文本内边距
-            text_view.setTextContainerInset_(Foundation.NSMakeSize(8, 8))
-            return text_view
-
-        # ===== 1. 模板名称 =====
-        label = make_label("模板名称:", margin, y + (line_height - 22) // 2)
+        # 模板名称
+        label = make_label("模板名称:", margin, y + 3)
         content.addSubview_(label)
         name_value = self.template.get("name", "")
-        self.name_field = make_text_field(margin + label_width + padding, y, field_width, line_height, name_value)
+        self.name_field = make_text_field(margin + label_width + 8, y, field_width, 28, name_value)
         content.addSubview_(self.name_field)
-        y += line_height + padding
+        y += 40
 
-        # ===== 2. 模板文件 =====
-        label = make_label("模板文件:", margin, y + (line_height - 22) // 2)
+        # 模板文件 + 打开按钮
+        label = make_label("模板文件:", margin, y + 3)
         content.addSubview_(label)
-
         file_path = self.template.get("file_path", self.template.get("filename", ""))
-        # 文件路径显示区域（带圆角）
-        file_path_bg = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(
-            margin + label_width + padding,
-            y,
-            field_width - 80 - padding,
-            line_height
-        ))
-        file_path_bg.setWantsLayer_(True)
-        file_path_bg.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.95, 1.0).CGColor())
-        file_path_bg.layer().setCornerRadius_(corner_radius)
-        content.addSubview_(file_path_bg)
-
         file_label = AppKit.NSTextField.alloc().initWithFrame_(
-            Foundation.NSMakeRect(8, (line_height - 20) // 2, file_path_bg.frame().size.width - 16, 20))
+            Foundation.NSMakeRect(margin + label_width + 8, y + 3, field_width - 80, 22))
         file_label.setStringValue_(file_path)
         file_label.setBezeled_(False)
         file_label.setDrawsBackground_(False)
         file_label.setEditable_(False)
         file_label.setSelectable_(True)
-        file_label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+        file_label.setFont_(AppKit.NSFont.systemFontOfSize_(10))
+        file_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
         file_label.setAlignment_(AppKit.NSTextAlignmentLeft)
-        file_path_bg.addSubview_(file_label)
+        content.addSubview_(file_label)
 
-        # 打开按钮
-        open_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(
-            margin + label_width + padding + field_width - 80,
-            y,
-            80,
-            line_height
-        ))
+        open_btn = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(margin + label_width + 8 + field_width - 70, y, 70, 28))
         open_btn.setTitle_("📂 打开")
         open_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
         open_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
         open_btn.setTarget_(self)
         open_btn.setAction_("openFileAction:")
         open_btn.setWantsLayer_(True)
-        open_btn.layer().setCornerRadius_(corner_radius)
+        open_btn.layer().setCornerRadius_(6)
         content.addSubview_(open_btn)
-        y += line_height + padding
+        y += 40
 
-        # ===== 分隔线 =====
-        sep = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 580 - margin * 2, 1))
+        # =========================================================
+        # 2. 输出配置区域（模板级别）
+        # =========================================================
+
+        sep = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 680, 1))
         sep.setWantsLayer_(True)
         sep.layer().setBackgroundColor_(AppKit.NSColor.separatorColor().CGColor())
         content.addSubview_(sep)
-        y += 20
+        y += 15
 
-        # ===== 3. 输出格式 =====
-        label = make_label("输出格式:", margin, y + (line_height - 22) // 2)
+        output_title = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 200, 22))
+        output_title.setStringValue_("📤 输出配置（模板级别）")
+        output_title.setBezeled_(False)
+        output_title.setDrawsBackground_(False)
+        output_title.setEditable_(False)
+        output_title.setFont_(AppKit.NSFont.boldSystemFontOfSize_(12))
+        content.addSubview_(output_title)
+        y += 30
+
+        # 输出格式
+        label = make_label("输出格式:", margin, y + 3)
         content.addSubview_(label)
-        self.format_popup = AppKit.NSPopUpButton.alloc().initWithFrame_(Foundation.NSMakeRect(
-            margin + label_width + padding,
-            y,
-            140,
-            line_height
-        ))
+        self.format_popup = AppKit.NSPopUpButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(margin + label_width + 8, y, 140, 28))
         self.format_popup.addItemsWithTitles_(["md", "xlsx", "json", "csv"])
         current_format = self.template.get("output_format", "md")
         for i, f in enumerate(["md", "xlsx", "json", "csv"]):
@@ -187,147 +155,556 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
                 self.format_popup.selectItemAtIndex_(i)
                 break
         self.format_popup.setWantsLayer_(True)
-        self.format_popup.layer().setCornerRadius_(corner_radius)
+        self.format_popup.layer().setCornerRadius_(6)
         content.addSubview_(self.format_popup)
-        y += line_height + padding
 
-        # ===== 4. 输出路径 =====
-        label = make_label("输出路径:", margin, y + (line_height - 22) // 2)
+        # 输出路径
+        label = make_label("输出路径:", margin + 200, y + 3)
         content.addSubview_(label)
         output_path_value = self.template.get("output_path")
         if output_path_value is None:
             output_path_value = ""
-        self.path_field = make_text_field(margin + label_width + padding, y, field_width, line_height,
-                                          output_path_value)
+        self.path_field = make_text_field(margin + 200 + label_width + 8, y, 300, 28, output_path_value)
         content.addSubview_(self.path_field)
-        y += line_height + padding
+        y += 45
 
-        # ===== 分隔线 =====
-        sep2 = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 580 - margin * 2, 1))
+        # =========================================================
+        # 3. 区域识别规则提示区（可折叠）
+        # =========================================================
+
+        sep2 = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 680, 1))
         sep2.setWantsLayer_(True)
         sep2.layer().setBackgroundColor_(AppKit.NSColor.separatorColor().CGColor())
         content.addSubview_(sep2)
+        y += 15
+
+        # 规则标题（可点击折叠）
+        rule_title_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 200, 28))
+        rule_title_btn.setTitle_("📖 区域识别规则")
+        rule_title_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
+        rule_title_btn.setFont_(AppKit.NSFont.boldSystemFontOfSize_(11))
+        rule_title_btn.setTarget_(self)
+        rule_title_btn.setAction_("toggleRulePanel:")
+        rule_title_btn.setWantsLayer_(True)
+        rule_title_btn.layer().setCornerRadius_(6)
+        content.addSubview_(rule_title_btn)
+
+        # 规则面板（默认展开）
+        self.rule_panel = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y - 10, 680, 140))
+        self.rule_panel.setWantsLayer_(True)
+        self.rule_panel.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.96, 1.0).CGColor())
+        self.rule_panel.layer().setCornerRadius_(6)
+        self.rule_panel.layer().setBorderWidth_(0.5)
+        self.rule_panel.layer().setBorderColor_(AppKit.NSColor.lightGrayColor().CGColor())
+        self.rule_panel_visible = True
+        content.addSubview_(self.rule_panel)
+
+        rule_y = 12
+        rule_text = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(12, rule_y + 80, 656, 20))
+        rule_text.setStringValue_("在 Excel 中通过「名称管理器」定义以下区域：")
+        rule_text.setBezeled_(False)
+        rule_text.setDrawsBackground_(False)
+        rule_text.setEditable_(False)
+        rule_text.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+        self.rule_panel.addSubview_(rule_text)
+        rule_y += 58
+
+        # 规则表格
+        rules_data = [
+            ("📋 配置区", "CONFIG_*", "固定参数（税率、折扣等）"),
+            ("📊 数据区", "INPUT_*", "用户录入的数据"),
+            ("📈 公式区", "FORMULA_*", "自动计算的公式"),
+            ("📤 输出区", "OUTPUT_*", "最终报表输出"),
+            ("📝 说明区", "INFO_*", "纯文本说明，不参与计算"),
+        ]
+
+        for i, (type_name, rule, desc) in enumerate(rules_data):
+            x_offset = 12 + (i // 3) * 220
+            y_offset = rule_y - (i % 3) * 26
+
+            type_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(x_offset, y_offset, 70, 20))
+            type_label.setStringValue_(type_name)
+            type_label.setBezeled_(False)
+            type_label.setDrawsBackground_(False)
+            type_label.setEditable_(False)
+            type_label.setFont_(AppKit.NSFont.boldSystemFontOfSize_(10))
+            self.rule_panel.addSubview_(type_label)
+
+            rule_label = AppKit.NSTextField.alloc().initWithFrame_(
+                Foundation.NSMakeRect(x_offset + 75, y_offset, 75, 20))
+            rule_label.setStringValue_(rule)
+            rule_label.setBezeled_(False)
+            rule_label.setDrawsBackground_(False)
+            rule_label.setEditable_(False)
+            rule_label.setFont_(AppKit.NSFont.userFixedPitchFontOfSize_(10))
+            rule_label.setTextColor_(AppKit.NSColor.systemBlueColor())
+            self.rule_panel.addSubview_(rule_label)
+
+            desc_label = AppKit.NSTextField.alloc().initWithFrame_(
+                Foundation.NSMakeRect(x_offset + 155, y_offset, 80, 20))
+            desc_label.setStringValue_(desc)
+            desc_label.setBezeled_(False)
+            desc_label.setDrawsBackground_(False)
+            desc_label.setEditable_(False)
+            desc_label.setFont_(AppKit.NSFont.systemFontOfSize_(10))
+            desc_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
+            self.rule_panel.addSubview_(desc_label)
+
+        y += 160
+
+        # =========================================================
+        # 4. 工作表预览区域（Tab + 内容）
+        # =========================================================
+
+        sep3 = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 680, 1))
+        sep3.setWantsLayer_(True)
+        sep3.layer().setBackgroundColor_(AppKit.NSColor.separatorColor().CGColor())
+        content.addSubview_(sep3)
         y += 20
 
-        # ===== 5. 输入字段（多行，向上对齐） =====
-        label = make_label("📋 输入字段:", margin, y)
-        label.setFont_(AppKit.NSFont.boldSystemFontOfSize_(12))
-        content.addSubview_(label)
-        y += 30
+        preview_title = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y, 200, 22))
+        preview_title.setStringValue_("📊 工作表预览")
+        preview_title.setBezeled_(False)
+        preview_title.setDrawsBackground_(False)
+        preview_title.setEditable_(False)
+        preview_title.setFont_(AppKit.NSFont.boldSystemFontOfSize_(13))
+        content.addSubview_(preview_title)
 
-        input_fields = self.template.get("input_fields", [])
-        if input_fields:
-            scroll_height = 120
-            scroll = make_scroll_view(
-                margin,
-                y,
-                580 - margin * 2,
-                scroll_height
-            )
-            text_view = make_text_view(scroll)
-            lines = []
-            for f in input_fields:
-                name = f.get("name", "")
-                ftype = f.get("type", "text")
-                cell = f.get("cell", "")
-                lines.append(f"  {name} ({ftype}) [{cell}]")
-            text_view.setString_("\n".join(lines))
-            scroll.setDocumentView_(text_view)
-            content.addSubview_(scroll)
-            y += scroll_height + padding
-        else:
-            empty_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(
-                margin,
-                y,
-                580 - margin * 2,
-                60
-            ))
-            empty_label.setStringValue_("（未识别到输入字段，请检查模板标记）")
-            empty_label.setBezeled_(False)
-            empty_label.setDrawsBackground_(False)
-            empty_label.setEditable_(False)
-            empty_label.setSelectable_(True)
-            empty_label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
-            empty_label.setAlignment_(AppKit.NSTextAlignmentCenter)
-            empty_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
-            empty_label.setWantsLayer_(True)
-            empty_label.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.95, 1.0).CGColor())
-            empty_label.layer().setCornerRadius_(corner_radius)
-            content.addSubview_(empty_label)
-            y += 60 + padding
+        # 渲染 Tab 和内容
+        y = self._render_sheet_tabs(content, margin, y + 30)
 
-        # ===== 6. 底部按钮（靠右排列） =====
-        btn_y = 520 - margin - btn_height
+        # =========================================================
+        # 5. 底部按钮
+        # =========================================================
+
+        btn_y = max(y + 20, 680)
+        btn_width = 80
+        btn_height = 28
         btn_padding = 10
 
         # 删除模板（靠左）
-        delete_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(
-            margin,
-            btn_y,
-            btn_width,
-            btn_height
-        ))
+        delete_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(margin, btn_y, btn_width, btn_height))
         delete_btn.setTitle_("删除模板")
         delete_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
         delete_btn.setTarget_(self)
         delete_btn.setAction_("deleteAction:")
         delete_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
         delete_btn.setWantsLayer_(True)
-        delete_btn.layer().setCornerRadius_(corner_radius)
+        delete_btn.layer().setCornerRadius_(6)
         content.addSubview_(delete_btn)
 
         # 右侧按钮组
-        right_btn_start = 580 - margin - (btn_width * 3 + btn_padding * 2)
+        right_btn_start = 720 - margin - (btn_width * 3 + btn_padding * 2)
 
-        # 更新
-        update_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(
-            right_btn_start,
-            btn_y,
-            btn_width,
-            btn_height
-        ))
+        update_btn = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(right_btn_start, btn_y, btn_width, btn_height))
         update_btn.setTitle_("🔄 更新")
         update_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
         update_btn.setTarget_(self)
         update_btn.setAction_("updateAction:")
         update_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
         update_btn.setWantsLayer_(True)
-        update_btn.layer().setCornerRadius_(corner_radius)
+        update_btn.layer().setCornerRadius_(6)
         content.addSubview_(update_btn)
 
-        # 保存
-        save_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(
-            right_btn_start + btn_width + btn_padding,
-            btn_y,
-            btn_width,
-            btn_height
-        ))
+        save_btn = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(right_btn_start + btn_width + btn_padding, btn_y, btn_width, btn_height))
         save_btn.setTitle_("保存")
         save_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
         save_btn.setTarget_(self)
         save_btn.setAction_("saveAction:")
         save_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
         save_btn.setWantsLayer_(True)
-        save_btn.layer().setCornerRadius_(corner_radius)
+        save_btn.layer().setCornerRadius_(6)
         content.addSubview_(save_btn)
 
-        # 取消
-        cancel_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(
-            right_btn_start + (btn_width + btn_padding) * 2,
-            btn_y,
-            btn_width,
-            btn_height
-        ))
+        cancel_btn = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(right_btn_start + (btn_width + btn_padding) * 2, btn_y, btn_width, btn_height))
         cancel_btn.setTitle_("取消")
         cancel_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
         cancel_btn.setTarget_(self)
         cancel_btn.setAction_("cancelAction:")
         cancel_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
         cancel_btn.setWantsLayer_(True)
-        cancel_btn.layer().setCornerRadius_(corner_radius)
+        cancel_btn.layer().setCornerRadius_(6)
         content.addSubview_(cancel_btn)
 
-        self.setContentView_(content)
+        # 更新内容视图高度
+        final_height = max(780, btn_y + btn_height + 30)
+        content.setFrame_(Foundation.NSMakeRect(0, 0, 720, final_height))
+
+        # 设置滚动视图
+        old_content = self.contentView()
+        if old_content:
+            for sub in old_content.subviews():
+                sub.removeFromSuperview()
+            old_content.addSubview_(scroll_view)
+        else:
+            self.setContentView_(scroll_view)
+
+        self.setFrame_display_animate_(
+            Foundation.NSMakeRect(self.frame().origin.x, self.frame().origin.y, 740, 700),
+            True, False
+        )
+
+    def _render_sheet_tabs(self, content, x, y):
+        """渲染工作表 Tab，返回更新后的 y 值"""
+        # 获取扫描结果
+        file_path = self.template.get('file_path')
+        if not file_path:
+            return y + 30  # 返回默认高度
+
+        from excel_report.template_manager import TemplateManager
+        from config import load_config
+        config = load_config()
+        template_dir = config.get("excel_report", {}).get("template_dir", "excel_templates")
+        tm = TemplateManager(template_dir)
+
+        try:
+            scan_result = tm.scan_template(file_path)
+        except Exception as e:
+            print(f"[DEBUG] 扫描模板失败: {e}")
+            return y + 30
+
+        sheets = scan_result.get("sheets", {})
+        if not sheets:
+            return y + 30
+
+        # 创建 Tab 按钮
+        tab_width = 80
+        tab_padding = 5
+        tab_x = x
+        self.tab_buttons = []
+
+        for idx, sheet_name in enumerate(sheets.keys()):
+            tab_btn = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(tab_x, y, tab_width, 30))
+            tab_btn.setTitle_(sheet_name[:15])
+            tab_btn.setBezelStyle_(AppKit.NSBezelStyleRounded)
+            tab_btn.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+            tab_btn.setTarget_(self)
+            tab_btn.setAction_("switchSheetTab:")
+            tab_btn.setRepresentedObject_(sheet_name)
+            if idx == 0:
+                tab_btn.setWantsLayer_(True)
+                tab_btn.layer().setBackgroundColor_(AppKit.NSColor.controlAccentColor().CGColor())
+            content.addSubview_(tab_btn)
+            self.tab_buttons.append(tab_btn)
+            tab_x += tab_width + tab_padding
+
+        # 渲染第一个 Sheet 的内容
+        first_sheet_name = list(sheets.keys())[0]
+        y = self._render_sheet_content(content, x, y + 40, sheets[first_sheet_name], first_sheet_name)
+
+        return y
+
+    def _render_sheet_content(self, content, x, y, sheet_data, sheet_name):
+        """渲染 Sheet 内容（区域顺序向下排列）"""
+        # 显示当前 Sheet 名称
+        title_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(x, y, 300, 22))
+        title_label.setStringValue_(f"📄 {sheet_name}")
+        title_label.setBezeled_(False)
+        title_label.setDrawsBackground_(False)
+        title_label.setEditable_(False)
+        title_label.setFont_(AppKit.NSFont.boldSystemFontOfSize_(12))
+        content.addSubview_(title_label)
+        y += 30
+
+        regions = sheet_data.get("regions", [])
+        issues = sheet_data.get("issues", [])
+
+        # ✅ 过滤掉输入区域空值的误报
+        filtered_issues = []
+        for issue in issues:
+            # 如果是输入区域且消息包含"引用空数据"，跳过（输入区域为空是正常的）
+            if "引用空数据" in issue.get("message", ""):
+                # 检查这个 issue 是否属于输入区域
+                cell_ref = issue.get("cell", "")
+                is_input_region = False
+                for region in regions:
+                    if region.get("type") == "input":
+                        region_range = region.get("range", "")
+                        if cell_ref in region_range or region_range in cell_ref:
+                            is_input_region = True
+                            break
+                if is_input_region:
+                    continue
+            filtered_issues.append(issue)
+
+        if not regions:
+            empty_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(x + 10, y, 500, 22))
+            empty_label.setStringValue_("⚠️ 未识别到任何命名区域，请在 Excel 中配置区域标记")
+            empty_label.setBezeled_(False)
+            empty_label.setDrawsBackground_(False)
+            empty_label.setEditable_(False)
+            empty_label.setTextColor_(AppKit.NSColor.systemOrangeColor())
+            empty_label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+            content.addSubview_(empty_label)
+            y += 30
+            return y
+
+        # 合并同类型区域
+        merged_regions = self._merge_regions_by_type(regions)
+
+        # 按类型分组显示
+        region_order = {"config": 0, "input": 1, "formula": 2, "output": 3, "info": 4}
+        sorted_keys = sorted(merged_regions.keys(), key=lambda k: region_order.get(k, 99))
+
+        for region_type in sorted_keys:
+            region_data = merged_regions[region_type]
+            region_names = region_data.get("names", [])
+            region_ranges = region_data.get("ranges", [])
+
+            type_icon = {"config": "📋", "input": "📊", "formula": "📈", "output": "📤", "info": "📝"}.get(region_type, "📍")
+            type_name = {"config": "配置区", "input": "数据区", "formula": "公式区", "output": "输出区",
+                         "info": "说明区"}.get(region_type, "未识别")
+
+            # ✅ 动态计算卡片高度
+            # 基础高度：标题 + 命名 + 范围 = 3 行，每行 22px，加上内边距
+            card_height = 10 + 22 + 20 + 20 + 10  # padding + 标题 + 命名 + 范围 + padding
+            # 如果有额外信息，增加高度
+            if region_type == "input":
+                # 数据区额外显示字段列表
+                card_height += 22
+            if region_type == "formula":
+                # 公式区额外显示公式数量
+                card_height += 22
+
+            # 区域卡片背景
+            card = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(x + 10, y - 5, 660, card_height))
+            card.setWantsLayer_(True)
+            card.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.98, 1.0).CGColor())
+            card.layer().setCornerRadius_(6)
+            card.layer().setBorderWidth_(0.3)
+            card.layer().setBorderColor_(AppKit.NSColor.lightGrayColor().CGColor())
+            content.addSubview_(card)
+
+            # 标题行
+            display_title = f"{type_icon} {type_name}"
+            title_label = AppKit.NSTextField.alloc().initWithFrame_(
+                Foundation.NSMakeRect(15, card_height - 22 - 10, 200, 22))
+            title_label.setStringValue_(display_title)
+            title_label.setBezeled_(False)
+            title_label.setDrawsBackground_(False)
+            title_label.setEditable_(False)
+            title_label.setFont_(AppKit.NSFont.boldSystemFontOfSize_(11))
+            card.addSubview_(title_label)
+
+            # 命名区域名称
+            names_text = ", ".join(region_names)
+            names_label = AppKit.NSTextField.alloc().initWithFrame_(
+                Foundation.NSMakeRect(15, card_height - 44 - 10, 400, 20))
+            names_label.setStringValue_(f"命名: {names_text}")
+            names_label.setBezeled_(False)
+            names_label.setDrawsBackground_(False)
+            names_label.setEditable_(False)
+            names_label.setFont_(AppKit.NSFont.systemFontOfSize_(10))
+            names_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
+            card.addSubview_(names_label)
+
+            # 范围信息
+            if region_ranges:
+                row_info = self._extract_row_range(region_ranges)
+                range_label = AppKit.NSTextField.alloc().initWithFrame_(
+                    Foundation.NSMakeRect(15, card_height - 66 - 10, 300, 20))
+                range_label.setStringValue_(f"范围: {row_info}")
+                range_label.setBezeled_(False)
+                range_label.setDrawsBackground_(False)
+                range_label.setEditable_(False)
+                range_label.setFont_(AppKit.NSFont.systemFontOfSize_(10))
+                range_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
+                card.addSubview_(range_label)
+
+            # ✅ 数据区额外显示字段列表
+            if region_type == "input" and region_names:
+                # 从命名区域名称提取字段名（去掉 INPUT_ 前缀）
+                field_names = [name.replace("INPUT_", "") for name in region_names]
+                fields_label = AppKit.NSTextField.alloc().initWithFrame_(
+                    Foundation.NSMakeRect(15, card_height - 88 - 10, 500, 20))
+                fields_label.setStringValue_(f"输入字段: {', '.join(field_names)}")
+                fields_label.setBezeled_(False)
+                fields_label.setDrawsBackground_(False)
+                fields_label.setEditable_(False)
+                fields_label.setFont_(AppKit.NSFont.systemFontOfSize_(10))
+                fields_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
+                card.addSubview_(fields_label)
+
+            y += card_height + 10
+
+        # 问题列表（始终显示，无问题时显示"✅ 无问题"）
+        y += 10
+        issue_title = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(x + 10, y, 300, 22))
+        if filtered_issues:
+            issue_title.setStringValue_(f"⚠️ 问题列表 ({len(filtered_issues)} 个)")
+            issue_title.setTextColor_(AppKit.NSColor.systemRedColor())
+        else:
+            issue_title.setStringValue_("✅ 无问题")
+            issue_title.setTextColor_(AppKit.NSColor.systemGreenColor())
+        issue_title.setBezeled_(False)
+        issue_title.setDrawsBackground_(False)
+        issue_title.setEditable_(False)
+        issue_title.setFont_(AppKit.NSFont.boldSystemFontOfSize_(11))
+        content.addSubview_(issue_title)
+        y += 25
+
+        if filtered_issues:
+            # 有问题：显示滚动列表
+            scroll_height = min(80, len(filtered_issues) * 22 + 10)
+            if scroll_height < 20:
+                scroll_height = 20
+            issue_scroll = AppKit.NSScrollView.alloc().initWithFrame_(
+                Foundation.NSMakeRect(x + 10, y, 660, scroll_height))
+            issue_scroll.setHasVerticalScroller_(True)
+            issue_scroll.setHasHorizontalScroller_(False)
+            issue_scroll.setBorderType_(AppKit.NSBezelBorder)
+            issue_scroll.setDrawsBackground_(True)
+            issue_scroll.setBackgroundColor_(AppKit.NSColor.whiteColor())
+            issue_scroll.setWantsLayer_(True)
+            issue_scroll.layer().setCornerRadius_(4)
+            content.addSubview_(issue_scroll)
+
+            issue_height = max(20, len(filtered_issues) * 22 + 10)
+            issue_container = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 640, issue_height))
+            issue_container.setFlipped_(True)
+
+            issue_y = 5
+            for issue in filtered_issues:
+                issue_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(10, issue_y, 620, 20))
+                severity_icon = "🔴" if issue.get("severity") == "error" else "🟡"
+                issue_label.setStringValue_(f"{severity_icon} {issue.get('cell')}: {issue.get('message')}")
+                issue_label.setBezeled_(False)
+                issue_label.setDrawsBackground_(False)
+                issue_label.setEditable_(False)
+                issue_label.setFont_(AppKit.NSFont.systemFontOfSize_(10))
+                issue_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
+                issue_container.addSubview_(issue_label)
+                issue_y += 22
+
+            issue_container.setFrame_(Foundation.NSMakeRect(0, 0, 640, issue_y + 5))
+            issue_scroll.setDocumentView_(issue_container)
+            y += 30 + scroll_height
+        else:
+            # ✅ 无问题：显示绿色提示
+            ok_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(x + 10, y, 200, 20))
+            ok_label.setStringValue_("✅ 模板结构检查通过，无异常")
+            ok_label.setBezeled_(False)
+            ok_label.setDrawsBackground_(False)
+            ok_label.setEditable_(False)
+            ok_label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+            ok_label.setTextColor_(AppKit.NSColor.systemGreenColor())
+            content.addSubview_(ok_label)
+            y += 30
+
+        return y
+
+    def _merge_regions_by_type(self, regions):
+        """按类型合并区域"""
+        merged = {}
+        for region in regions:
+            region_type = region.get("type")
+            region_name = region.get("name")
+            region_range = region.get("range")
+
+            if region_type not in merged:
+                merged[region_type] = {
+                    "names": [],
+                    "ranges": []
+                }
+            if region_name:
+                merged[region_type]["names"].append(region_name)
+            if region_range:
+                merged[region_type]["ranges"].append(region_range)
+
+        return merged
+
+    def _extract_row_range(self, ranges):
+        """从范围列表中提取行范围"""
+        rows = []
+        for r in ranges:
+            if ':' in r:
+                start_ref, end_ref = r.split(':')
+                start_row = ''.join([c for c in start_ref if c.isdigit()])
+                end_row = ''.join([c for c in end_ref if c.isdigit()])
+                if start_row and end_row:
+                    rows.append(f"{start_row}～{end_row}")
+            else:
+                row = ''.join([c for c in r if c.isdigit()])
+                if row:
+                    rows.append(f"第{row}行")
+
+        if rows:
+            unique_rows = list(set(rows))
+            return ", ".join(unique_rows)
+        return "未识别"
+
+    def _merge_regions_by_type(self, regions):
+        """按类型合并区域"""
+        merged = {}
+        for region in regions:
+            region_type = region.get("type")
+            region_name = region.get("name")
+            region_range = region.get("range")
+
+            if region_type not in merged:
+                merged[region_type] = {
+                    "names": [],
+                    "ranges": []
+                }
+            if region_name:
+                merged[region_type]["names"].append(region_name)
+            if region_range:
+                merged[region_type]["ranges"].append(region_range)
+
+        return merged
+
+    def _extract_row_range(self, ranges):
+        """从范围列表中提取行范围"""
+        rows = []
+        for r in ranges:
+            if ':' in r:
+                # 范围: A2:A100
+                start_ref, end_ref = r.split(':')
+                start_row = ''.join([c for c in start_ref if c.isdigit()])
+                end_row = ''.join([c for c in end_ref if c.isdigit()])
+                if start_row and end_row:
+                    rows.append(f"{start_row}～{end_row}")
+            else:
+                # 单个单元格: A2
+                row = ''.join([c for c in r if c.isdigit()])
+                if row:
+                    rows.append(f"第{row}行")
+
+        if rows:
+            # 去重并排序
+            unique_rows = list(set(rows))
+            return ", ".join(unique_rows)
+        return "未识别"
+
+    # 折叠/展开规则面板
+    def toggleRulePanel_(self, sender):
+        if hasattr(self, 'rule_panel'):
+            if getattr(self, 'rule_panel_visible', True):
+                self.rule_panel.setHidden_(True)
+                self.rule_panel_visible = False
+                sender.setTitle_("📖 区域识别规则 (展开)")
+            else:
+                self.rule_panel.setHidden_(False)
+                self.rule_panel_visible = True
+                sender.setTitle_("📖 区域识别规则")
+
+    # Tab 切换
+    def switchSheetTab_(self, sender):
+        sheet_name = sender.representedObject()
+        # 重置所有 Tab 按钮颜色
+        for btn in getattr(self, 'tab_buttons', []):
+            btn.setWantsLayer_(True)
+            btn.layer().setBackgroundColor_(AppKit.NSColor.controlBackgroundColor().CGColor())
+        # 高亮当前 Tab
+        sender.setWantsLayer_(True)
+        sender.layer().setBackgroundColor_(AppKit.NSColor.controlAccentColor().CGColor())
+
+        # 重新渲染对应 Sheet 的内容
+        # 需要重新构建内容区域，简化实现：重新构建整个窗口
+        self._rebuild_ui()
 
     def saveAction_(self, sender):
         """保存模板配置到 templates_meta.json"""
@@ -430,12 +807,16 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
         self.close()
 
     def updateAction_(self, sender):
-        """更新模板（重新解析）"""
+        """更新模板（重新解析并保存）"""
         import traceback
+        from datetime import datetime
+        from config import load_config
+        from excel_report.template_manager import TemplateManager
+        print("[DEBUG] ========== updateAction_ 开始执行 ==========")
         print(f"[DEBUG] updateAction_ 被调用, 模板: {self.template.get('name')}")
+        print(f"[DEBUG] self.row = {self.row}")
 
         try:
-            # 获取模板文件路径
             file_path = self.template.get('file_path')
             if not file_path:
                 config = load_config()
@@ -454,33 +835,42 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
 
             print(f"[DEBUG] 重新解析模板: {file_path}")
 
-            from excel_report.template_manager import TemplateManager
+            # ✅ 使用 TemplateManager 操作 templates_meta.json
             config = load_config()
             excel_conf = config.get("excel_report", {})
             template_dir = excel_conf.get("template_dir", "excel_templates")
             tm = TemplateManager(template_dir)
-            info = tm.parse_template(file_path)
 
+            # 重新解析模板
+            info = tm.parse_template(file_path)
+            print(f"[DEBUG] 解析结果 input_fields: {info.get('input_fields', [])}")
+
+            # ✅ 更新模板（通过 TemplateManager）
+            template_name = self.template.get('name')
+            existing = tm.get_template_info(template_name)
+
+            if existing:
+                # 更新现有模板
+                tm.update_template(template_name, {
+                    'input_fields': info.get('input_fields', []),
+                    'output_fields': info.get('output_fields', []),
+                    'updated_at': datetime.now().strftime('%Y%m%d_%H%M%S')
+                })
+                print(f"[DEBUG] ✅ 模板 '{template_name}' 已更新")
+            else:
+                print(f"[WARNING] 未找到模板 '{template_name}'")
+
+            # ✅ 同时更新 self.template
             self.template['input_fields'] = info.get('input_fields', [])
             self.template['output_fields'] = info.get('output_fields', [])
 
-            config = load_config()
-            excel_conf = config.setdefault("excel_report", {})
-            templates = excel_conf.setdefault("templates", [])
-            if self.row < len(templates):
-                templates[self.row]['input_fields'] = self.template['input_fields']
-                templates[self.row]['output_fields'] = self.template['output_fields']
-                save_config(config)
-
-            print(f"[DEBUG] 更新成功，识别到 {len(self.template['input_fields'])} 个输入字段")
-
-            # ✅ 发送通知，通知全局设置刷新
+            # ✅ 发送通知，刷新全局设置
             Foundation.NSNotificationCenter.defaultCenter().postNotificationName_object_(
                 'ExcelTemplateChanged', None
             )
 
-            # 刷新当前窗口的输入字段显示
             self._refresh_input_fields()
+            self._rebuildUI()
 
             alert = AppKit.NSAlert.alloc().init()
             alert.setMessageText_("✅ 模板已更新")
@@ -499,10 +889,21 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
 
     def _refresh_input_fields(self):
         """刷新输入字段显示区域"""
-        print("[DEBUG] 刷新输入字段显示...")
+        # print("[DEBUG] 刷新输入字段显示...")
         content = self.contentView()
         if content:
             for sub in content.subviews():
                 sub.removeFromSuperview()
             self._buildUI()
             self.display()
+
+    def _rebuildUI(self):
+        """重新构建整个窗口内容"""
+        # print("[DEBUG] _rebuildUI 被调用")
+        content = self.contentView()
+        if not content:
+            return
+        for sub in content.subviews():
+            sub.removeFromSuperview()
+        self._buildUI()
+        self.display()
