@@ -60,3 +60,15 @@ ppt_templates/*/thumbnails/
 # 工作辅助目录
 .workbuddy/
 assets/shared/models/
+
+# 记忆系统本地数据
+assets/chat_images/
+assets/memory/
+memory_retrieval/
+*.memory.json
+
+# 记忆系统本地数据
+assets/chat_images/
+assets/memory/
+memory_retrieval/
+*.memory.json
