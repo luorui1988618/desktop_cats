@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="Wa5l29k9rat7rD0DOzArkg">
+<head data-page-node-id="wH6Tce3FhOcVPDtyHdtudh">
+<meta charset="UTF-8" data-page-node-id="LCOEAHvkgVpcdOOAMY5FcP">
+<title>Agent 配置</title>
+<link rel="stylesheet" href="common.css" data-page-node-id="9wBeSnxSTUQwECF3mokMXU">
+<style>
+.wrap{padding:16px 18px 80px}
+.sect{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sect h3{font-size:var(--ant-font-size);font-weight:600}
+.sect .meta{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)}
+/* Agent ID 行：readonly-id 与 tag-type 双 chip 高度统一为 32px，与全局 input 高度对齐；
+   vertical-align:middle 让两者中心对齐，避免与下方表单行错位 */
+.tag-type{display:inline-flex;align-items:center;height:32px;padding:0 10px;
+  border-radius:var(--ant-border-radius-sm);
+  background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);
+  font-size:var(--ant-font-size-xs);vertical-align:middle}
+
+.field{display:flex;align-items:flex-start;gap:12px;margin-bottom:13px}
+.lb{width:112px;flex-shrink:0;padding-top:6px;color:var(--ant-color-text-secondary);
+  font-size:var(--ant-font-size-sm)}
+.ct{flex:1;min-width:0}
+.ct .hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-top:4px;line-height:1.6}
+.ct .hint code{background:var(--ant-color-fill);border-radius:var(--ant-border-radius-sm);
+  padding:0 4px;font-family:"SF Mono",Menlo,monospace;font-size:11px}
+
+.readonly-id{display:inline-flex;align-items:center;gap:6px;padding:0 10px;height:32px;
+  background:var(--ant-color-fill);border-radius:var(--ant-border-radius);
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:var(--ant-font-size-xs);
+  color:var(--ant-color-text-secondary);border:1px solid var(--ant-color-border-secondary);
+  vertical-align:middle}
+
+.check-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:3px 10px}
+.check-item{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:var(--ant-border-radius-sm);
+  cursor:pointer;font-size:var(--ant-font-size-sm);color:var(--ant-color-text)}
+.check-item:hover{background:var(--ant-color-fill-secondary)}
+.check-item input{width:15px;height:15px;accent-color:var(--ant-color-primary);cursor:pointer;flex-shrink:0}
+.check-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
+
+/* Radio Group —— 二选一/多选一场景（如历史截断方式）比 <select> 更直观：两个选项均可见、当前选中高亮 */
+.radio-group{display:flex;gap:18px;align-items:flex-start;padding:2px 0 6px;flex-wrap:wrap}
+.radio-item{display:flex;align-items:flex-start;gap:7px;cursor:pointer;
+  font-size:var(--ant-font-size-sm);color:var(--ant-color-text);user-select:none;padding:2px 0}
+.radio-item input{margin-top:3px;width:14px;height:14px;accent-color:var(--ant-color-primary);
+  cursor:pointer;flex-shrink:0}
+.radio-item .ri-t{font-weight:500;display:block;margin-bottom:1px;line-height:1.4}
+.radio-item .ri-d{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);line-height:1.5}
+.radio-item input:checked + .ri-t{color:var(--ant-color-primary)}
+
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:13px 22px}
+.vc-item .vlb{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  font-size:var(--ant-font-size-sm);color:var(--ant-color-text);margin-bottom:4px}
+.vc-item .vlb .def{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);font-weight:400}
+.vc-item input{width:100%}
+.hidden{display:none!important}
+/* 概念速查卡（页面顶部）：忘了区别时扫一眼；可点击头部折叠 */
+.cheat-card{background:var(--ant-color-primary-bg);border:1px solid var(--ant-color-primary-border,var(--ant-color-primary));
+  border-radius:var(--ant-border-radius);margin-bottom:14px;overflow:hidden}
+.cheat-head{display:flex;align-items:center;gap:6px;padding:7px 12px;cursor:pointer;user-select:none;
+  color:var(--ant-color-primary-text);font-size:var(--ant-font-size-sm);font-weight:600}
+.cheat-head svg{flex-shrink:0;transition:transform .18s}
+.cheat-tip{font-weight:400;font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)}
+.cheat-head:hover .cheat-tip{color:var(--ant-color-primary)}
+.cheat-head svg.chev{transition:transform .18s;flex-shrink:0;color:var(--ant-color-text-tertiary);margin-left:auto}
+.cheat-card.collapsed .cheat-head svg.chev{transform:rotate(-90deg)}
+.cheat-card.collapsed .cheat-body{display:none}
+.cheat-body{padding:2px 12px 10px}
+.cheat-row{display:flex;gap:10px;padding:6px 0;font-size:var(--ant-font-size-xs);line-height:1.65;
+  border-top:1px dashed var(--ant-color-primary-border,var(--ant-color-border-secondary))}
+.cheat-row:first-child{border-top:none}
+.cheat-k{flex-shrink:0;color:var(--ant-color-text);font-weight:600;white-space:nowrap;padding-top:1px}
+.cheat-v{color:var(--ant-color-text-secondary)}
+.cheat-v em{font-style:normal;color:var(--ant-color-primary-text);font-weight:500}
+</style>
+</head>
+<body data-page-node-id="Y9PDsTnI4oJ1KJGLp4v29B">
+<div class="wrap" data-page-node-id="0fFZl8CmgXrWMEGRIaxkQM">
+  <div class="header" data-page-node-id="rXbyDgsT5E34CDUsF3o0p2">
+    <span class="header-title" data-page-node-id="nprIpeNLi6EX6Ps7vHakZK">Agent 配置</span>
+    <span class="badge" data-page-node-id="CXGwkDFCRVbaQNyZ1079pb">Web UI</span>
+  </div>
+
+  <!-- 概念速查：忘了区别时看一眼，避免在易混概念上反复纠结 -->
+  <div class="cheat-card" id="cheatCard" data-page-node-id="cA1p2vQkXj9KqWeRtY0uIu">
+    <div class="cheat-head" id="cheatHead" data-page-node-id="dG2s4nHxLm8PvQaZcV1bJj">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.2v.1"/></svg>
+      <span>概念速查 · 忘了区别时看一眼</span>
+      <span class="cheat-tip">点此收起</span>
+      <svg class="chev" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>
+    </div>
+    <div class="cheat-body" id="cheatBody">
+      <div class="cheat-row">
+        <span class="cheat-k">本地技能 vs API 工具</span>
+        <span class="cheat-v">两者独立、可同时勾选，不互斥：「可用技能」由对话层直接调度本地能力（如记账、查金价）；「API 工具」由模型在对话中<em>自主调用</em>（气泡里会出现工具调用卡片）。勾了哪个，模型就可能有哪条路径。</span>
+      </div>
+      <div class="cheat-row" id="cheatRowKw">
+        <span class="cheat-k">触发关键词 vs 聊天快捷入口</span>
+        <span class="cheat-v">两套入口并存、各管各的：本页「触发关键词」是<em>文本路由</em>——消息里自然提到该词就自动来找本 Agent；「聊天快捷入口」是聊天框上方的手点按钮（在快捷入口页配置）。</span>
+      </div>
+      <div class="cheat-row">
+        <span class="cheat-k">改完何时生效</span>
+        <span class="cheat-v">点「保存」即写入配置并关闭本页；正在进行的对话仍按旧配置走，<em>下一次新对话</em>（或重启 App）按新配置运行。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 基本信息 -->
+  <div class="card" data-page-node-id="dLT1qdFiGDGlITCYHJzEry">
+    <div class="sect" data-page-node-id="XGFYbDuXEXJGhWGQO9rfsa"><h3 data-page-node-id="Q8Sgm0qd0qun0RNCd6pxfK">基本信息</h3><span class="meta" data-page-node-id="wqxFzFTXmV50G9D6zPfY9O">身份与基调 · config.json → agents[]</span></div>
+    <div class="field" data-page-node-id="eJguiiQoUGKGufYtEjj1Eq">
+      <div class="lb" data-page-node-id="DG6nKehEegohXYINPoXFrj">Agent ID</div>
+      <div class="ct" data-page-node-id="iFHqn3QapeMO3R37Nf1ARJ"><span class="readonly-id" id="roId" data-page-node-id="ODJNyfPekjWFN1ILw3NMVs"></span> <span class="tag-type" id="roType" data-page-node-id="1oB6Hjdm4KjD8NRxRDG6Fm"></span></div>
+    </div>
+    <div class="field" data-page-node-id="dD5zGeTXPdwua8Vy2TzMLL">
+      <div class="lb" data-page-node-id="55y1KFd0AkeDMRrOr5HORT">名称</div>
+      <div class="ct" data-page-node-id="E5msOo0hlNkSZD6PPhQmZg"><input type="text" id="f_name" placeholder="显示名，如 主Agent" data-page-node-id="2l6fvG8vLA8OasUUMprjM1"></div>
+    </div>
+    <div class="field" data-page-node-id="giuCD8bmo5fMoFT05wsTSx">
+      <div class="lb" data-page-node-id="wuPmspz1JxuysZglHrpzcI">启用</div>
+      <div class="ct" data-page-node-id="nvNlkVyedm6DoOIwqTpSRC"><label class="switch" data-page-node-id="rPTawM3j72x60JU06gR4LG"><input type="checkbox" id="f_enabled" data-page-node-id="CjUIKThFFcX5NFDRmKZDz9"><span class="sw-track" data-page-node-id="EJAQdLBX5AWSmFDAqQr66Q"></span><span class="sw-label" data-page-node-id="GDKuWRGm6emy8G5dDGDE28">启用该 Agent 参与对话</span></label></div>
+    </div>
+    <div class="field" data-page-node-id="1HHNNfauVLxA850TfBPyp4">
+      <div class="lb" data-page-node-id="U2UMhschMMfdfSUGVmtUTK">描述</div>
+      <div class="ct" data-page-node-id="cRUvoL9MiH8eKRXGJOKYOC"><textarea id="f_desc" style="min-height:76px" placeholder="这个 Agent 负责什么、什么时候该交给它（写给模型看）"></textarea>
+        <div class="hint" data-page-node-id="hD3qZcXkL8mNvRtYwU5sOa">主 Agent 会先读这段描述来判断「该不该把消息转交给本 Agent」——写清职责边界，转交才准</div></div>
+    </div>
+    <div class="field" data-page-node-id="CkYmYsIHpb9EDZjDqtt3s5">
+      <div class="lb" data-page-node-id="fgZSvNPdpUWqV6NBjqyRCy">使用说明</div>
+      <div class="ct" data-page-node-id="l4XU0JM5Ina3IWJIOnLStL"><textarea id="f_usage" style="min-height:64px" placeholder="进入本 Agent 后它该怎么处理：语气、步骤、输出格式"></textarea>
+        <div class="hint" data-page-node-id="WvIL4Bzh1Vs9BDzRUhPgXZ">告诉模型：一旦转交到本 Agent，就按这里的指引处理消息</div></div>
+    </div>
+  </div>
+
+  <!-- 子 Agent：触发词 + 本地技能 -->
+  <div class="card hidden" id="secSpec" data-page-node-id="T99LbvZWIM3BN6qrM90x47">
+    <div class="sect" data-page-node-id="lmULyzGDHjrCeUnvxsmPyl"><h3 data-page-node-id="lpCiF56bPOoKTf0m8ORey1">触发与技能</h3><span class="meta" data-page-node-id="ICVirmIYF0HaDeehf5Hl5N">仅子 Agent</span></div>
+    <div class="field" data-page-node-id="y5HJH74JuQVZP1mxAiQzvJ">
+      <div class="lb" data-page-node-id="6J5cjlBBMu7aH0xrf10MU3">触发关键词</div>
+      <div class="ct" data-page-node-id="RgyiYxnBBzOekGe9XPCOe5"><input type="text" id="f_kw" placeholder="多个用英文逗号分隔，如 记账, 记一下" data-page-node-id="MFiPfwVsKR1sD9wEej8sld">
+        <div class="hint" data-page-node-id="5U5ZLBqcG6wAx7NUcKba4H">用户消息<b data-page-node-id="pkKw1mIfOvPxu5nTKmYAI2">自然包含</b>任一关键词时直接路由到本 Agent（无需点按钮）；不含则由主 Agent 决策。<br data-page-node-id="oRZ8pNTbJ3owDvR6gAHhHq">
+          <b data-page-node-id="rTBP5uxAmS3gVeNHh2LqfM">这是文本路由，与「聊天快捷入口」页的按钮触发是两套独立机制。</b></div></div>
+    </div>
+    <div class="field" data-page-node-id="mbEygJseKYyjEefSOzWsZt">
+      <div class="lb" data-page-node-id="D7DX1g2cutLgxHbRsrFkaA">可用技能</div>
+      <div class="ct" data-page-node-id="LSqggUKnenABmSANx3G3Xp"><div class="check-grid" id="skillsBox" data-page-node-id="KIHrDGrHHH8jiq7ovSYqi6"></div>
+        <div class="hint" data-page-node-id="8d3x04MsKbNnRITtnyrglb">勾选后，本 Agent 对话时就能调用这些<b>本地技能</b>（如记账、查金价）。与下方「API 工具」是两套独立通道，可同时勾选</div></div>
+    </div>
+  </div>
+
+  <!-- API 工具 -->
+  <div class="card" data-page-node-id="qEFcU3DLb0u22jBCarIHbh">
+    <div class="sect" data-page-node-id="x2pXRYTN48bUMJfrw0BkDp"><h3 data-page-node-id="bfnNslcYx5IHJw7nasc9fN">API 工具</h3><span class="meta" data-page-node-id="TcQJV71sU5QoLFsN6t2Ayj">模型经 tool_calls 调用</span></div>
+    <div class="field" style="margin-bottom:6px" data-page-node-id="GqlZ3SUhQr2jfx3nZ4BcoX">
+      <div class="lb" data-page-node-id="AYuZYYXjs3e6mRxEhEhb4g"></div>
+      <div class="ct" data-page-node-id="9VNQdho4h6mdEOWD2r0xdW"><div class="check-grid" id="apiBox" data-page-node-id="fWITYSvoy1n6cy8qykkYYS"></div>
+        <div class="hint" data-page-node-id="nMfiHBkOzhUUisXoXGUVQm">勾选后，模型在对话中可自主决定调用（调用时气泡会显示工具卡片）。工具的创建/编辑在「AI Tool 工具编辑器」中完成</div></div>
+    </div>
+  </div>
+
+  <!-- 回复与思考 -->
+  <div class="card" data-page-node-id="c9DZ90EBoUeE4GUf5w8oW9">
+    <div class="sect" data-page-node-id="OkxzPBBEas2KK99QHtGfmy"><h3 data-page-node-id="n7J7ficYlurkAyA85AGgph">回复与思考</h3></div>
+    <div class="row2" data-page-node-id="WVcrnpxvSERz4dKxfH7E5L">
+      <div class="field" style="margin-bottom:0" data-page-node-id="7glBlvawiquKASFnKtGGfL">
+        <div class="lb" data-page-node-id="kv1CkwHev3ywMeRClNysIX">最大回复字数</div>
+        <div class="ct" data-page-node-id="1A3VpvQPEByCwshHCyET9F"><input type="number" id="f_tokens" min="1" placeholder="留空=模型默认" data-page-node-id="DCvQSdETOAQbACSydqCYKG">
+          <div class="hint" data-page-node-id="hUtKerrTUG37jiwAn5XtMS">回复正文的最大长度上限（含思考时先给思考留额度）；留空 = 模型默认</div></div>
+      </div>
+      <div class="field hidden" id="secBatch" style="margin-bottom:0" data-page-node-id="nNpVIeE0HF9o8vo0ijoXyp">
+        <div class="lb" data-page-node-id="UCKAtv2t2qZJ1MIvTgBAJa">记账分批行数</div>
+        <div class="ct" data-page-node-id="cYNtSS4GRLTtElrdsoIkgD"><input type="number" id="f_batch" min="1" placeholder="8" data-page-node-id="8ZIdAhzxbl45fuRJsWohwj">
+          <div class="hint" data-page-node-id="V1D6w0Hgp6ysmzKcrB8ms2">须与字数配套：<code data-page-node-id="XPDx8kHyRdK9NuB6qLSkFH">2000→8</code> <code data-page-node-id="sd5ceVhSrMMFpDbWgWbmQv">3000→16</code> <code data-page-node-id="RFpEL1AvMomDVkgKWVofOS">4000→24</code></div></div>
+      </div>
+    </div>
+    <div style="border-top:1px dashed var(--ant-color-border-secondary);margin:13px 0" data-page-node-id="kBzfWyGHrhd3o01GK4WpQr"></div>
+    <div class="field" data-page-node-id="MCqH6buRrwfToCuPcJucAR">
+      <div class="lb" data-page-node-id="rGBnyrkBj8SQPIZ1bQv3IW">思考模式</div>
+      <div class="ct" data-page-node-id="VuU2IBePnDnXEoGv4dQLOr">
+        <div style="display:flex;align-items:center;gap:22px" data-page-node-id="M6d2MZLi918aQgVcbCrwE6">
+          <label class="switch" data-page-node-id="5oqDfCZNg222DXMscgo75v"><input type="checkbox" id="f_reasoning" data-page-node-id="aWl3jARo1UeeAktVDYyAYq"><span class="sw-track" data-page-node-id="hTFUIMAKbNPIWVC1Ij0ePo"></span><span class="sw-label" data-page-node-id="vElkGXHcgIR6ubCmvBMzhk">启用思考</span></label>
+          <span style="font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary)" data-page-node-id="7GhLVUTa8F7bUsTtbOrPHJ">思考强度</span>
+          <select class="ant-select" id="f_effort" style="width:120px" data-page-node-id="ztO9XdCMSxpbWpHMbblrBH">
+            <option value="low" data-page-node-id="vzbZRefv8kFP6IbfCWd9JZ">低</option>
+            <option value="medium" data-page-node-id="7TjQLnOZbYCdP6QS3vHJeK">中</option>
+            <option value="high" data-page-node-id="3rL3z0ae2YxxDz1cwVJnhQ">高</option>
+            <option value="max" data-page-node-id="NBWEJsd9yyXJmukorEJHuI">最高</option>
+          </select>
+        </div>
+        <div class="hint" data-page-node-id="xeE4OCgZhRkQigV81Lprm5">思考会让模型在作答前先「想一遍」再给结论（质量更高、更慢更贵）。只有支持思考的模型才生效；普通文本模型请关闭以省 token</div>
+      </div>
+    </div>
+    <div class="field hidden" id="secThresh" data-page-node-id="oub8JWwmC8tkpqCRIDw1Ep">
+      <div class="lb" data-page-node-id="ToZKW8LLsDHa3ni0BQCykf">路由阈值</div>
+      <div class="ct" data-page-node-id="7wbvZ9WUTXfHtP4CyUHZ7A"><input type="number" id="f_thresh" step="0.05" min="0" max="1" style="width:160px" placeholder="0.7" data-page-node-id="0bcTIqoIPlmYN4dBDab4Gw">
+        <div class="hint" data-page-node-id="XETyDItwi44yplRpiNLaaL">仅主 Agent。消息意图与某个子 Agent 的匹配度 ≥ 此值才转交给它（0~1，越大越难被转交、越不容易误派）</div></div>
+    </div>
+    <div class="field" style="margin-bottom:0" data-page-node-id="I9GGFhvSF1Xs0h1cqGejqH">
+      <div class="lb" data-page-node-id="Y04fvOdEVDIDylb7EElOTD">指定模型</div>
+      <div class="ct" data-page-node-id="SoBipW3FgIS1cOJ8uGHR9c"><select class="ant-select" id="f_model" style="width:220px" data-page-node-id="1dn1mYwy1HoTKwsz83o9wA"></select>
+        <div class="hint" data-page-node-id="iion5WSt6lTi12U8Wm7YXu">不指定则跟随默认模型；仅在「模型管理」中已配置的模型可选</div></div>
+    </div>
+  </div>
+
+  <!-- 历史上下文窗口 -->
+  <div class="card" data-page-node-id="OAWWDP4qgrwyzm5WLCzZh3">
+    <div class="sect" data-page-node-id="m4IAn1eqWEjrpOH7hkEAt3"><h3 data-page-node-id="8doI1gdgrFnbF8EOCfujAn">历史上下文窗口</h3><span class="meta" data-page-node-id="UjSe9oYZ3CyPO2idseCTAy">带多少历史给模型（省 token）</span></div>
+    <div class="field" data-page-node-id="GJifQBDgBXSlqzE67DkFco">
+      <div class="lb" data-page-node-id="HB3wcAGQbIoDtF75EaDdKL">截断方式</div>
+      <div class="ct" data-page-node-id="HQWEZDrUdumEQP9KFZzkfR">
+        <div class="radio-group" data-page-node-id="vP6wS1tG7FvqYpWnLpKQjR">
+          <label class="radio-item" data-page-node-id="mSqbWXeU1qWfJhDu3VxBnK">
+            <input type="radio" name="hw_mode" id="f_hw_mode_msg" value="messages" checked data-page-node-id="Vef34ykXjq4P8P2DB86NKa">
+            <span data-page-node-id="Q3vF9aH7sXcZj2nYMpKqRm"><span class="ri-t" data-page-node-id="W8yB2pLfJ1rXd9wT4vQqSt">按条数（最近 N 条）</span><span class="ri-d" data-page-node-id="Rc4XmHkQ9WfV8jNt5LyPaB">直接取最近 N 条历史，不计数 token；零预估、最稳定</span></span>
+          </label>
+          <label class="radio-item" data-page-node-id="xL2Z9rK8pWfNbYv3ThGmJs">
+            <input type="radio" name="hw_mode" id="f_hw_mode_tok" value="tokens" data-page-node-id="FznvMEQCRJoUdjA1GLeTDr">
+            <span data-page-node-id="Y7dC6pTqLxVhW3sKnBgMfZ"><span class="ri-t" data-page-node-id="Mf5RbT8nWqGxKpYdHcVaL2">按 token 预算（估算）</span><span class="ri-d" data-page-node-id="HZ3qJ7kDbvR1TwXcLpYnN9">从最近往最早累加<b>估算</b> token，超出预算即停（与真值有偏差，非接口精确值）</span></span>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="row2" data-page-node-id="299wXhewc6TkASlmSuBAGu">
+      <div class="field" style="margin-bottom:0" data-page-node-id="rTacBPF1aRoCXHVzUUrHHV">
+        <div class="lb" data-page-node-id="jZnf6Af2VjreDuoud9xytf">最近条数</div>
+        <div class="ct" data-page-node-id="h2ZpUR8XurtM96GtDW9rtL"><input type="number" id="f_hw_msgs" min="0" placeholder="20" data-page-node-id="8ZtaUiyNah5Y2k5FCFGMi6">
+          <div class="hint" data-page-node-id="gZOXAFTqpEnKWd2DYBBx1R">仅「按条数」模式生效。带得越多，模型对前文记得越全、每次请求也越贵；记账这类自包含任务可设很小。留空=跟随全局默认 <span id="def_hw_msgs" data-page-node-id="gfny97qBYlVBkYvzooKoD4"></span></div></div>
+      </div>
+      <div class="field" style="margin-bottom:0" data-page-node-id="rrJDoKKI155RB8FSk8aM8G">
+        <div class="lb" data-page-node-id="MgALViq3ssv77N09slgp5i">token 预算</div>
+        <div class="ct" data-page-node-id="KLCdhpfOJUkp6hAGmZROvg"><input type="number" id="f_hw_tok" min="0" placeholder="4000" data-page-node-id="fT5uIUzgKvXw7TAkFfmZOC">
+          <div class="hint" data-page-node-id="Q6uiQM3X0REAFVNUKAiEKI">仅「按 token 预算」模式生效；留空=跟随全局默认 <span id="def_hw_tok" data-page-node-id="TPC6zXB5K6GorEBFY04PQ8"></span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 视觉能力 -->
+  <div class="card" data-page-node-id="76HDQytKJ3NJj5t13KoAYI">
+    <div class="sect" data-page-node-id="bGR4AYzEbQ03TFGoDOc7Gb"><h3 data-page-node-id="E7F9sF6XPA8lxsE1OIwW8Y">视觉能力</h3></div>
+    <div class="field" data-page-node-id="P8PGAj1IXBbNnBPE5qXrBy">
+      <div class="lb" data-page-node-id="gNMbfGWAluLpJujM0ANjhb">支持视觉</div>
+      <div class="ct" data-page-node-id="6XZoFTXHGf1EgYHVJvZdwQ"><label class="switch" data-page-node-id="6gF2yX9LxFB0j95C0IP63c"><input type="checkbox" id="f_vision" data-page-node-id="aJ7vafRnICGs7C8p6S3Vbu"><span class="sw-track" data-page-node-id="roF8F1Gk9niRs5stnfRsS5"></span><span class="sw-label" data-page-node-id="ZgPegHlwuEHKLDFvciYhiq">带图时自动调用视觉模型</span></label>
+        <div class="hint" data-page-node-id="t8fpDMmR4D1K1t8KHzoIoT">关闭则忽略图片、仅按文字理解并在回复中提示用户</div></div>
+    </div>
+    <div id="secVc" data-page-node-id="cK6RkGKFk8kzRVPTclxkX9">
+      <div class="sect" style="margin-top:4px" data-page-node-id="l5NigIHYB2cAVY7GMvlZve"><h3 style="font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary)" data-page-node-id="IJW7njJ9zHq2FQdWutZH08">视觉图片压缩（覆盖默认值）</h3>
+        <span class="meta" data-page-node-id="HQexJ8a7zDHBDdWNKdoFy9">留空 = 跟随全局默认</span></div>
+      <div class="row2" data-page-node-id="Jnle9ZdEj6kRYTRspTRCn8">
+        <div class="vc-item" data-page-node-id="BFYQuQq6qJsROoURVKGJ6q"><div class="vlb" data-page-node-id="Q5s683Ljrm2lQVKZCbShvl"><span data-page-node-id="QTxAX77HoFZV3uE9ytX0h5">最大边长（像素）</span><span class="def" id="def_dim" data-page-node-id="FFFPXpIazU48qJHflBagQq"></span></div>
+          <input type="number" id="f_dim" min="64" max="8192" data-page-node-id="urPfxKNoEFoDgyPsBVnR42"></div>
+        <div class="vc-item" data-page-node-id="ezrEcZOIGvDs4WAUusqljE"><div class="vlb" data-page-node-id="vcFe1wUdD0Eml3SpQsdKkN"><span data-page-node-id="9mdNTyK9QpvxDV0V5HRtED">超限提示体积（MB）</span><span class="def" id="def_mb" data-page-node-id="66MbK579aGBzT7E9q9i7h5"></span></div>
+          <input type="number" id="f_mb" step="0.1" min="0.1" max="100" data-page-node-id="3hbpVwEGJPfkHL9VZTKevd"></div>
+        <div class="vc-item" data-page-node-id="TUPkzrtwnaNuQcMiMu7Mam"><div class="vlb" data-page-node-id="zdbGBH2vuu4ZXtjDZFcIdR"><span data-page-node-id="zXOu4c3AoYghcwdYvuARZ6">压缩质量（1-100）</span><span class="def" id="def_qual" data-page-node-id="mP87qcKsACIvEgmCyye09R"></span></div>
+          <input type="number" id="f_qual" min="1" max="100" data-page-node-id="DUvkdcczEWcvXfyOA8ABi6"></div>
+        <div class="vc-item" data-page-node-id="KgF62fY01deVMsJN69dpdl"><div class="vlb" data-page-node-id="oGCssYVNdR9bGXS4g6ilJZ"><span data-page-node-id="2dhcKNF7HN3RWAtMuXwVG0">单次最多图片数</span><span class="def" id="def_mx" data-page-node-id="HukdW3m8LWVK9cLrB7nzeD"></span></div>
+          <input type="number" id="f_mx" min="1" max="30" data-page-node-id="T1YoRU6spbWXmsWvh4fWhj"></div>
+      </div>
+      <div class="hint" style="color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-top:8px" data-page-node-id="Su2H1suAlFlvP84J7PKcid">
+        开图前先把图片压缩，值越小越省 token（一张视觉图 ≈439 token）。「超限提示体积」只提醒不拦截；这里只存你改动过的项，其余跟随全局</div>
+    </div>
+  </div>
+</div>
+
+<div class="actionbar" data-page-node-id="e711I4fcmRV4V0vZb0AUJt">
+  <button class="btn btn-default" data-bridge='{"action":"close"}' data-page-node-id="4EPXDdelmtMplf5SIogMCA">关闭</button>
+  <button class="btn btn-primary" data-bridge='{"action":"save"}' data-page-node-id="wFqL8nhUbPlzsUCqrVQvGq">保存</button>
+</div>
+<div id="toast" class="toast" data-page-node-id="siaAz1d4YUJnuj6L96Nl2k"></div>
+
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2600);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+var DATA = window.__PAGE_DATA__ || {};
+var A = DATA.agent || {};
+var TYPE = A.type || '';
+var ID = A.id || '';
+
+document.getElementById('roId').textContent = ID;
+document.getElementById('roType').textContent = (TYPE === 'orchestrator' ? '主 Agent' : (TYPE === 'specialist' ? '子 Agent' : TYPE));
+
+function fill(){
+  document.getElementById('f_name').value = A.name || '';
+  document.getElementById('f_enabled').checked = A.enabled !== false;
+  document.getElementById('f_desc').value = A.description || '';
+  document.getElementById('f_usage').value = A.usage || '';
+  // 概念速查：仅子 Agent 有「触发关键词」对照行
+  if (TYPE !== 'specialist'){
+    var kr = document.getElementById('cheatRowKw');
+    if (kr) kr.style.display = 'none';
+  }
+  document.getElementById('f_tokens').value = (A.max_reply_tokens != null && A.max_reply_tokens !== '') ? A.max_reply_tokens : '';
+  document.getElementById('f_reasoning').checked = !!A.is_reasoning;
+  document.getElementById('f_effort').value = A.reasoning_effort || 'high';
+  document.getElementById('f_vision').checked = A.allow_vision !== false;
+
+  // 子 Agent
+  if (TYPE === 'specialist'){
+    document.getElementById('secSpec').classList.remove('hidden');
+    document.getElementById('f_kw').value = (A.trigger_keywords || []).join(', ');
+    renderChecks('skillsBox', DATA.skill_types || [], A.tools || []);
+  }
+  // 记账分批
+  if (ID === 'accounting'){
+    document.getElementById('secBatch').classList.remove('hidden');
+    document.getElementById('f_batch').value = (A.accounting_batch_size != null && A.accounting_batch_size !== '') ? A.accounting_batch_size : '';
+  }
+  // 主 Agent 阈值
+  if (TYPE === 'orchestrator'){
+    document.getElementById('secThresh').classList.remove('hidden');
+    document.getElementById('f_thresh').value = (A.routing_threshold != null) ? A.routing_threshold : 0.7;
+  }
+  // API 工具
+  renderChecks('apiBox', DATA.api_tool_names || [], A.api_tools || []);
+  // 模型
+  var ms = document.getElementById('f_model');
+  var opt = document.createElement('option');
+  opt.value = 'default'; opt.textContent = '使用默认';
+  ms.appendChild(opt);
+  (DATA.model_names || []).forEach(function(n){
+    var o = document.createElement('option');
+    o.value = n; o.textContent = n;
+    ms.appendChild(o);
+  });
+  var cur = (DATA.model_names || []).indexOf(A.model || 'default') >= 0 ? A.model : 'default';
+  ms.value = cur;
+  // 视觉压缩覆盖
+  var gc = DATA.global_comp || {};
+  document.getElementById('def_dim').textContent = '全局 ' + (gc.max_dimension || 2048);
+  document.getElementById('def_mb').textContent = '全局 ' + (gc.mb || 5) + ' MB';
+  document.getElementById('def_qual').textContent = '全局 ' + (gc.quality || 80);
+  document.getElementById('def_mx').textContent = '全局 ' + (gc.max_images || 5);
+  var vc = A.vision_image_compression || {};
+  document.getElementById('f_dim').value = (vc.max_dimension != null) ? vc.max_dimension : '';
+  document.getElementById('f_mb').value = (vc.max_bytes != null) ? (vc.max_bytes / 1048576).toFixed(2) : '';
+  document.getElementById('f_qual').value = (vc.jpeg_quality != null) ? vc.jpeg_quality : '';
+  document.getElementById('f_mx').value = (vc.max_images_per_message != null) ? vc.max_images_per_message : '';
+  // 历史上下文窗口
+  var hw = A.history_window || {};
+  var hw_mode = hw.mode || 'messages';
+  var radMsg = document.getElementById('f_hw_mode_msg');
+  var radTok = document.getElementById('f_hw_mode_tok');
+  if (radMsg) radMsg.checked = (hw_mode !== 'tokens');
+  if (radTok) radTok.checked = (hw_mode === 'tokens');
+  document.getElementById('f_hw_msgs').value = (hw.max_messages != null && hw.max_messages !== '') ? hw.max_messages : '';
+  document.getElementById('f_hw_tok').value = (hw.max_tokens != null && hw.max_tokens !== '') ? hw.max_tokens : '';
+  var ghw = DATA.global_hw || {};
+  document.getElementById('def_hw_msgs').textContent = (ghw.max_messages != null ? ghw.max_messages : 20) + ' 条';
+  document.getElementById('def_hw_tok').textContent = (ghw.max_tokens != null ? ghw.max_tokens : 4000);
+  syncHwState();
+  syncVcState();
+  syncEffortState();
+}
+function renderChecks(id, names, selected){
+  var html = '';
+  (names || []).forEach(function(n){
+    html += '<label class="check-item"><input type="checkbox" value="' + esc(n) + '"'
+      + (selected.indexOf(n) >= 0 ? ' checked' : '') + '><span>' + esc(n) + '</span></label>';
+  });
+  document.getElementById(id).innerHTML = html || '<div class="empty" style="padding:6px 4px">无可选项</div>';
+}
+function selOf(id){
+  var out = [];
+  var box = document.getElementById(id);
+  if (box) box.querySelectorAll('input[type=checkbox]:checked').forEach(function(c){ out.push(c.value); });
+  return out;
+}
+function syncEffortState(){
+  document.getElementById('f_effort').disabled = !document.getElementById('f_reasoning').checked;
+}
+function syncVcState(){
+  var on = document.getElementById('f_vision').checked;
+  ['f_dim','f_mb','f_qual','f_mx'].forEach(function(id){
+    document.getElementById(id).disabled = !on;
+  });
+}
+function syncHwState(){
+  var mode = radioChecked('hw_mode') || 'messages';
+  document.getElementById('f_hw_msgs').disabled = (mode !== 'messages');
+  document.getElementById('f_hw_tok').disabled = (mode !== 'tokens');
+}
+function radioChecked(name){
+  var e = document.querySelector('input[name="'+name+'"]:checked');
+  return e ? e.value : null;
+}
+function collect(){
+  var v = {
+    name: document.getElementById('f_name').value,
+    enabled: document.getElementById('f_enabled').checked,
+    description: document.getElementById('f_desc').value,
+    usage: document.getElementById('f_usage').value,
+    max_reply_tokens: document.getElementById('f_tokens').value,
+    is_reasoning: document.getElementById('f_reasoning').checked,
+    reasoning_effort: document.getElementById('f_effort').value,
+    model: document.getElementById('f_model').value,
+    allow_vision: document.getElementById('f_vision').checked,
+    api_tools: selOf('apiBox'),
+    vc: {
+      max_dimension: document.getElementById('f_dim').value,
+      max_bytes_mb: document.getElementById('f_mb').value,
+      jpeg_quality: document.getElementById('f_qual').value,
+      max_images_per_message: document.getElementById('f_mx').value
+    }
+  };
+  if (TYPE === 'specialist'){
+    v.trigger_keywords = document.getElementById('f_kw').value;
+    v.tools = selOf('skillsBox');
+  }
+  if (TYPE === 'orchestrator'){
+    v.routing_threshold = document.getElementById('f_thresh').value;
+  }
+  if (ID === 'accounting'){
+    v.accounting_batch_size = document.getElementById('f_batch').value;
+  }
+  // 历史上下文窗口
+  var hwMode = radioChecked('hw_mode') || 'messages';
+  var hwMsgs = document.getElementById('f_hw_msgs').value;
+  var hwTok = document.getElementById('f_hw_tok').value;
+  if (hwMode || hwMsgs || hwTok){
+    v.history_window = { mode: hwMode || 'messages' };
+    if (hwMsgs) v.history_window.max_messages = parseInt(hwMsgs, 10);
+    if (hwTok) v.history_window.max_tokens = parseInt(hwTok, 10);
+  }
+  return v;
+}
+
+document.getElementById('f_reasoning').addEventListener('change', syncEffortState);
+document.getElementById('f_vision').addEventListener('change', syncVcState);
+document.querySelectorAll('input[name="hw_mode"]').forEach(function(r){
+  r.addEventListener('change', syncHwState);
+});
+
+document.addEventListener('click', function(e){
+  // 概念速查卡：点头部折叠/展开
+  var ch = e.target.closest ? e.target.closest('.cheat-head') : null;
+  if (ch){
+    var card = ch.closest('.cheat-card');
+    if (card){
+      card.classList.toggle('collapsed');
+      var tip = card.querySelector('.cheat-tip');
+      if (tip) tip.textContent = card.classList.contains('collapsed') ? '点开速查' : '点此收起';
+    }
+    return;
+  }
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var p;
+  try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+  if (p.action === 'save') bridge({action:'save', values: collect()});
+  else if (p.action === 'close') bridge({action:'close'});
+});
+
+fill();
+</script>
+</body>
+</html>

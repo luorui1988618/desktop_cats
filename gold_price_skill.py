@@ -113,8 +113,8 @@ class GoldPriceSkill(BaseSkill):
                 if src.get("headers"):
                     try:
                         headers = json.loads(src["headers"])
-                    except:
-                        pass
+                    except Exception as e:
+                        print(f"[WARN] 金价数据源 headers JSON 解析失败，已回退为空 headers: {e}")
                 resp = requests.get(url, headers=headers, timeout=10)
                 if resp.status_code != 200:
                     continue
@@ -190,7 +190,7 @@ class GoldPriceSkill(BaseSkill):
         source_hint = "（数据已缓存）" if from_cache else "（今日已更新）"
 
         reply = (
-            f"✔ 参考金价（24小时延迟）{source_hint}\n"
+            f"参考金价（24小时延迟）{source_hint}\n"
             f"数据时间：{time_str}\n"
             f"国内现货：¥ {price:.2f} /克\n"
         )

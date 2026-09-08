@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="E8c2BrdcbHT3sAyFvfoRmn">
+<head data-page-node-id="dGTDxX6mTNXXzBqGKQNe1G">
+<meta charset="UTF-8" data-page-node-id="pJWoEdiWGloLDRl9dvJXA3">
+<title>技能经验库</title>
+<link rel="stylesheet" href="common.css" data-page-node-id="jUmcKZHJN92okL9bY9p9GB">
+<style>
+/* 经验卡片 */
+.xp-card{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  margin-bottom:8px;background:var(--ant-color-bg-container)}
+.xp-main{flex:1;min-width:0}
+.xp-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.xp-title{font-size:var(--ant-font-size);font-weight:600;color:var(--ant-color-text);margin-right:2px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-xs);line-height:1.9;white-space:nowrap}
+.chip.skill{background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text)}
+.chip.candidate{background:rgba(250,173,20,.14);color:#d48806}
+.chip.confirmed{background:rgba(82,196,26,.12);color:#389e0d}
+.chip.rejected{background:var(--ant-color-fill-secondary);color:var(--ant-color-text-tertiary)}
+.chip.archived{background:rgba(22,119,255,.10);color:#1677ff}
+.xp-src{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  font-family:"SF Mono",Menlo,Consolas,monospace}
+.xp-text{font-size:var(--ant-font-size);color:var(--ant-color-text);line-height:1.65;
+  margin-top:7px;white-space:pre-wrap;word-break:break-word}
+.xp-meta{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.xp-meta code{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:11px;
+  background:var(--ant-color-fill);padding:0 5px;border-radius:var(--ant-border-radius-sm);
+  color:var(--ant-color-text-tertiary);word-break:break-all}
+.xp-actions{display:flex;gap:2px;flex-shrink:0;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.xp-actions .btn{padding:0 10px}
+/* 统计 / 筛选 */
+.stat-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--ant-font-size-sm);
+  color:var(--ant-color-text-secondary);margin-bottom:2px}
+.stat-line b{color:var(--ant-color-text)}
+.filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;margin-bottom:10px}
+.empty-hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);text-align:center;padding:26px 0}
+/* 编辑弹层 */
+.ed-mask{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center}
+.ed-dialog{width:600px;max-width:94vw;max-height:92vh;background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);display:flex;flex-direction:column;overflow:hidden}
+.ed-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 2px}
+.ed-title{font-size:var(--ant-font-size);font-weight:600}
+.ed-body{padding:10px 18px 6px;overflow-y:auto}
+.ed-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
+  border-top:1px solid var(--ant-color-border-secondary)}
+.fld{margin-bottom:10px}
+.fld label{display:block;font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);
+  margin-bottom:4px}
+.counter{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);text-align:right;margin-top:2px}
+.radio-inline{display:inline-flex;gap:14px;flex-wrap:wrap}
+.radio-inline label{display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer}
+</style>
+</head>
+<body data-page-node-id="aTPprj3jcsPZbmowDXltg3">
+<div class="container" data-page-node-id="pYgXnGEvm3VT0sNElIKSYw">
+  <div class="header" data-page-node-id="cYMyL6q2FUaz8bfJYb5Led">
+    <span class="header-title" data-page-node-id="IBJTMGXJSeiOCKJYiRfwjn">技能经验库</span>
+    <span class="badge" id="pathBadge" data-page-node-id="IiLija3ViezPT2hfDkzCdE">assets/shared/experience.json</span>
+  </div>
+
+  <div class="card" data-page-node-id="lDgrLvME76jaAyuIPsS1vX">
+    <div class="stat-line" id="statLine" data-page-node-id="yVJBKGAxZQJ8HwdBU5GdM7"></div>
+    <div class="f-hint" style="margin-bottom:0;margin-top:6px" data-page-node-id="i8kaNFWpBUJgJyNAyPigKv">
+      技能 / API 工具<b data-page-node-id="RjEMTCLjGzOnio4o7ekPvL">调用成功后</b>会在后台蒸馏出一条经验候选（待审）；确认后可长期复用，
+      「归档到 Obsidian」把选定条目写入人读 md（带 <code data-page-node-id="o2sw5XZDTu8kfBdT1itkmL">[日期·来源]</code> 归属标记）。经验<b data-page-node-id="DwUl64xm1m6TirRGr8lG16">全宠物共用一份</b>。
+    </div>
+    <div class="filter-row" data-page-node-id="AV9sRYrgVkNGNAJjW3iPif">
+      <select id="fSkill" style="width:150px" data-page-node-id="V5xEpIYTzN3nXKDFwIha3T"><option value="" data-page-node-id="BLI24f9a58cEcVhO8xK7A5">全部技能</option></select>
+      <select id="fStatus" style="width:110px" data-page-node-id="CtM91rfTXvHGO5dk8M0a3W">
+        <option value="" data-page-node-id="eMFwH45TeywiF5lXyoNAHu">全部状态</option>
+        <option value="candidate" data-page-node-id="kLvjMeaOwrNNVfMs5qtzYG">待审</option>
+        <option value="confirmed" data-page-node-id="sEhJgTiM1CaaI7lCACEqqX">已确认</option>
+        <option value="rejected" data-page-node-id="RM11Rw5M9Dh1XBGCnPe8UL">已忽略</option>
+        <option value="archived" data-page-node-id="JFJU0DyH6CToVNpzRKH1bq">已归档</option>
+      </select>
+      <input id="fKw" type="text" placeholder="关键字（标题 / 内容）" style="width:200px" data-page-node-id="EzPlA6dvGHBrRA7dsAJmol">
+      <button class="btn btn-primary btn-sm" id="btnFilter" data-page-node-id="xKn7hL4CXrbpaQ5FqSNkEr">筛选</button>
+      <button class="btn btn-line btn-sm" id="btnReset" data-page-node-id="ztDn2o3q1z9L7h0RCCcwaV">重置</button>
+      <span style="flex:1" data-page-node-id="THKiPTPm8fZzJFeF9Z3nas"></span>
+      <button class="btn btn-primary btn-sm" id="btnAdd" data-page-node-id="QXWkZWT69GibFdlXdEAWdO">+ 新增经验</button>
+    </div>
+    <div id="list" data-page-node-id="kRdIvwfZIozGVrYeXaluxh"></div>
+    <div id="empty" class="empty-hint" style="display:none" data-page-node-id="feulytG1ZctGQDQtpGV4FX">还没有任何技能经验。技能 / API 工具调用成功后会自动蒸馏出候选；也可点击右上角「+ 新增经验」手动记录。</div>
+  </div>
+</div>
+
+<!-- 新增 / 编辑 弹层 -->
+<div id="editMask" class="ed-mask" style="display:none" data-page-node-id="PSGVYEsMKEAsjV6SD6uY5c">
+  <div class="ed-dialog" data-page-node-id="MTApMOSRbZTykpTpG2GQLQ">
+    <div class="ed-head" data-page-node-id="ZedXi7fsGPxuTBdd74jDGc">
+      <span class="ed-title" id="edTitle" data-page-node-id="AMDyFjOWUYzXgsrIzTjsf3">新增经验</span>
+      <button class="btn btn-line btn-sm" data-close="1" data-page-node-id="DrSJElUNEZp7zPigmM3QcO">×</button>
+    </div>
+    <div class="ed-body" data-page-node-id="2GTzwjjffhzmIaIwFQbtMm">
+      <input type="hidden" id="eId" data-page-node-id="pHlifGjp3G0EjfZtmt27Y6">
+      <div class="fld" data-page-node-id="0cXYINON8ANkUUkZD6BU6w">
+        <label data-page-node-id="udwbfbGP5QO8QOhjFByv1I">技能 / 工具名</label>
+        <input id="eSkill" type="text" placeholder="记账技能 / 金价技能 / 通用…" maxlength="40" list="skillOpts" data-page-node-id="F4MlmGmqdEOG8LCjocG83O">
+        <datalist id="skillOpts" data-page-node-id="iS5kxgYuH6e9i69qsmX6Qm"></datalist>
+      </div>
+      <div class="fld" data-page-node-id="zO0SBOvUVgibJ9kX4TbKMq">
+        <label data-page-node-id="pO1JyAWvAHRe0aVO1nATRU">短标题（可选，≤40 字）</label>
+        <input id="eTitle" type="text" placeholder="这条经验一句话概括" maxlength="40" data-page-node-id="Vt4cOq8xChRzxg6uabiahx">
+      </div>
+      <div class="fld" data-page-node-id="HCRbQLuMXV03Iq3YfM9GXE">
+        <label data-page-node-id="hPIKDLX6kV5DfWIYUCGlM7">经验内容（做了什么 + 关键参数 + 结果 / 坑）</label>
+        <textarea id="eText" rows="4" maxlength="300" placeholder="例如：记带小票的账时，参数需传图片路径数组；否则模型会假装成功但实际不写库。"></textarea>
+        <div class="counter" id="eCnt" data-page-node-id="4jtPz4442P4VizNKfkPhZj">0 / 300</div>
+      </div>
+      <div class="fld" data-page-node-id="sVRszkoYUsXGU5UEe7cv7t">
+        <label data-page-node-id="M7Rud6U7kMZY7W8u9iIFPK">状态</label>
+        <div class="radio-inline" data-page-node-id="cesKW0JemLIm0q35RurRml">
+          <label data-page-node-id="OlCdHd4cGJOYou3HmnX83S"><input type="radio" name="eStatus" value="candidate" data-page-node-id="5ETS83qkURC0BlAkj05c6W"> 待审</label>
+          <label data-page-node-id="Vg2DLa756pPLs7phMfsbsY"><input type="radio" name="eStatus" value="confirmed" checked data-page-node-id="jrlCXQFQKYKY53CVF6aZ0I"> 已确认</label>
+          <label data-page-node-id="JNLuBhvAA1dM7C2xpMjdBO"><input type="radio" name="eStatus" value="rejected" data-page-node-id="ttSbbCE5KgmUJGlljkciE2"> 已忽略</label>
+        </div>
+      </div>
+    </div>
+    <div class="ed-foot" data-page-node-id="X8pxZLAFy18o67E2ryPvwR">
+      <button class="btn btn-line" data-close="1" data-page-node-id="VEbohcILAvjIJW5AxOGkep">取消</button>
+      <button class="btn btn-primary" id="btnSave" data-page-node-id="FELZJRCrJSlckj6XyyQBlB">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var DATA = window.__PAGE_DATA__ || {};
+var view = {skill:'', status:'', kw:''};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function post(o){
+  try{window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(o));}catch(e){}}
+function showToast(m, err){
+  var el=document.createElement('div');
+  el.textContent=m;
+  el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;z-index:99999;pointer-events:none;opacity:0;transition:opacity .18s';
+  if(err)el.style.background='rgba(200,40,40,.85)';
+  document.body.appendChild(el);
+  requestAnimationFrame(function(){el.style.opacity='1';});
+  setTimeout(function(){el.style.opacity='0';setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},200);},1800);
+}
+window.showToast = showToast;
+
+/* ---------- 渲染 ---------- */
+function chip(cls, text){return '<span class="chip '+cls+'">'+esc(text)+'</span>';}
+
+function render(){
+  var d = DATA || {};
+  var stats = d.stats || {};
+  var s = '<b>'+(stats.total||0)+'</b> 条 · 已确认 <b>'+(stats.confirmed||0)+'</b>'
+        + ' · 待审 <b>'+(stats.candidate||0)+'</b> · 已忽略 <b>'+(stats.rejected||0)+'</b>'
+        + ' · 已归档 <b>'+(stats.archived||0)+'</b>';
+  document.getElementById('statLine').innerHTML = s;
+  var path = d.archive_path || '';
+  document.getElementById('pathBadge').textContent = path ? foldPath(path) : '未配置归档路径';
+
+  /* 技能下拉（保留选中） */
+  var fSkill = document.getElementById('fSkill');
+  var cur = view.skill;
+  fSkill.innerHTML = '<option value="">全部技能</option>'
+    + (d.skills||[]).map(function(x){
+        return '<option value="'+esc(x)+'"'+(x===cur?' selected':'')+'>'+esc(x)+'</option>';
+      }).join('');
+  document.getElementById('skillOpts').innerHTML = (d.skills||[]).map(function(x){
+    return '<option value="'+esc(x)+'"></option>';}).join('');
+
+  /* 筛选 */
+  var rows = (d.items||[]).slice();
+  var st = view.status, kw = view.kw.toLowerCase();
+  if (st==='archived') rows = rows.filter(function(x){return x.archived;});
+  else if (st) rows = rows.filter(function(x){return x.status===st;});
+  if (kw) rows = rows.filter(function(x){
+    return ((x.title||'')+' '+(x.text||'')).toLowerCase().indexOf(kw)>=0;});
+
+  var list = document.getElementById('list');
+  var empty = document.getElementById('empty');
+  if (!rows.length){list.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  list.innerHTML = rows.map(function(x){return rowHtml(x);}).join('');
+}
+
+function foldPath(p){
+  if (p.length<=46) return p;
+  var parts=p.split('/');
+  var head=parts.slice(0,2).join('/');
+  var tail=parts.slice(-2).join('/');
+  return head+'/…/'+tail;
+}
+
+function rowHtml(x){
+  var st = x.status||'candidate';
+  var chipSt = st==='confirmed' ? chip('confirmed','已确认')
+    : st==='rejected' ? chip('rejected','已忽略') : chip('candidate','待审');
+  var arch = x.archived ? chip('archived','已归档') : '';
+  var skill = chip('skill', x.skill||'通用');
+  var tag = '['+(x.created||'')+'·'+(x.source||x.skill||'')+']';
+  var meta = '<div class="xp-meta">'
+    + (x.archived ? '<code title="'+esc(x.obsidian_path||'')+'">'+esc(foldPath(x.obsidian_path||''))+'</code>' : '')
+    + (x.updated ? '<span>更新 '+(x.updated||'')+'</span>' : '')
+    + '</div>';
+  var btns = '';
+  function b(action, label, danger){
+    return '<button class="btn btn-line btn-sm" data-act="'+action+'" data-id="'+esc(x.id)+'"'
+      + (danger?' style="color:var(--ant-color-error)">':'>')+label+'</button>';
+  }
+  if (st==='candidate'){
+    btns += '<button class="btn btn-primary btn-sm" data-act="confirm" data-id="'+esc(x.id)+'">确认</button>'
+         + '<button class="btn btn-line btn-sm" data-act="reject" data-id="'+esc(x.id)+'">忽略</button>';
+  }
+  btns += b('edit','编辑') + b('archive','归档') + b('remove','删除', true);
+  return '<div class="xp-card">'
+    + '<div class="xp-main">'
+    +   '<div class="xp-top">'+chipSt+skill+'<span class="xp-title">'+esc(x.title||'(无标题)')+'</span>'+arch
+    +     '<span class="xp-src">'+esc(tag)+'</span></div>'
+    +   '<div class="xp-text">'+esc(x.text)+'</div>'
+    +   meta
+    + '</div>'
+    + '<div class="xp-actions">'+btns+'</div>'
+    + '</div>';
+}
+
+function applyData(payload){DATA = payload || {}; render();}
+window.applyData = applyData;
+
+/* ---------- 弹层 ---------- */
+var editId = null;
+function openEdit(item){
+  editId = item ? (item.id||null) : null;
+  document.getElementById('edTitle').textContent = item ? '编辑经验' : '新增经验';
+  document.getElementById('eId').value = item ? (item.id||'') : '';
+  document.getElementById('eSkill').value = item ? (item.skill||'') : '';
+  document.getElementById('eTitle').value = item ? (item.title||'') : '';
+  document.getElementById('eText').value = item ? (item.text||'') : '';
+  var st = item ? (item.status||'candidate') : 'confirmed';
+  var radios = document.querySelectorAll('input[name="eStatus"]');
+  for (var i=0;i<radios.length;i++) radios[i].checked = radios[i].value===st;
+  syncCnt();
+  document.getElementById('editMask').style.display='flex';
+}
+function closeEdit(){document.getElementById('editMask').style.display='none';}
+function syncCnt(){
+  var v=(document.getElementById('eText').value||'').length;
+  document.getElementById('eCnt').textContent=v+' / 300';
+}
+function saveEdit(){
+  var skill=(document.getElementById('eSkill').value||'').trim();
+  var title=(document.getElementById('eTitle').value||'').trim();
+  var text=(document.getElementById('eText').value||'').trim();
+  var status=null;
+  var radios=document.querySelectorAll('input[name="eStatus"]');
+  for (var i=0;i<radios.length;i++) if (radios[i].checked) status=radios[i].value;
+  if (!text){showToast('经验内容不能为空', true);return;}
+  var payload={action:'save', item:{id:editId||'', skill:skill, title:title, text:text, status:status}};
+  closeEdit();
+  post(payload);
+}
+
+/* ---------- 事件绑定 ---------- */
+document.addEventListener('click', function(e){
+  var t = e.target;
+  if (t.getAttribute && t.getAttribute('data-close')){closeEdit();return;}
+  if (t.id==='btnAdd'){openEdit(null);return;}
+  if (t.id==='btnSave'){saveEdit();return;}
+  if (t.id==='btnFilter'){
+    view.skill=document.getElementById('fSkill').value;
+    view.status=document.getElementById('fStatus').value;
+    view.kw=document.getElementById('fKw').value||'';
+    render();return;
+  }
+  if (t.id==='btnReset'){
+    view={skill:'',status:'',kw:''};
+    document.getElementById('fSkill').value='';
+    document.getElementById('fStatus').value='';
+    document.getElementById('fKw').value='';
+    render();return;
+  }
+  var act = t.getAttribute && t.getAttribute('data-act');
+  if (!act) return;
+  var id = t.getAttribute('data-id');
+  var row = (DATA.items||[]).filter(function(x){return x.id===id;})[0] || {};
+  if (act==='confirm'){ post({action:'status', id:id, status:'confirmed'}); }
+  else if (act==='reject'){ post({action:'status', id:id, status:'rejected'}); }
+  else if (act==='edit'){ openEdit(row); }
+  else if (act==='archive'){
+    showConfirm({
+      title:'归档到 Obsidian',
+      message:'把这条经验写入人读 md（'+foldPath(DATA.archive_path||'')+'）？写入后可继续在 Obsidian 阅读、补充。',
+      okText:'归档',
+      onOk:function(){post({action:'archive', id:id});}
+    });
+  }
+  else if (act==='remove'){
+    showConfirm({
+      title:'删除经验',
+      message:'确定删除这条经验？该操作不可恢复。',
+      okText:'删除', danger:true,
+      onOk:function(){post({action:'remove', id:id});}
+    });
+  }
+});
+document.getElementById('eText').addEventListener('input', syncCnt);
+document.addEventListener('keydown', function(e){
+  if (e.key!=='Escape') return;
+  var m=document.getElementById('editMask');
+  if (m && m.style.display==='flex') closeEdit();
+});
+
+render();
+</script>
+</body>
+</html>

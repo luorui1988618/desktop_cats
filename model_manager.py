@@ -89,6 +89,10 @@ class ModelManagerWindow(AppKit.NSWindow):
         name_str = f"名称：{model['name']}"
         if is_default:
             name_str += "  ★默认"
+        if model.get("vision"):
+            name_str += "  👁视觉"
+        if model.get("is_reasoning"):
+            name_str += "  🧠推理"
         name_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(10, 85, 400, 16))
         name_label.setStringValue_(name_str)
         name_label.setBezeled_(False)
@@ -133,7 +137,15 @@ class ModelManagerWindow(AppKit.NSWindow):
         enabled_checkbox.setTag_(idx)
         cv.addSubview_(enabled_checkbox)
 
-        reply_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(250, 25, 120, 16))
+        # 视觉（多模态）开关
+        vision_checkbox = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(245, 22, 90, 22))
+        vision_checkbox.setButtonType_(AppKit.NSSwitchButton)
+        vision_checkbox.setTitle_("视觉")
+        vision_checkbox.setState_(
+            AppKit.NSControlStateValueOn if model.get("vision", False) else AppKit.NSControlStateValueOff)
+        cv.addSubview_(vision_checkbox)
+
+        reply_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(340, 25, 90, 16))
         reply_label.setStringValue_(f"回复字数：{model.get('max_reply_tokens', 30)}")
         reply_label.setBezeled_(False)
         reply_label.setDrawsBackground_(False)
@@ -180,6 +192,33 @@ class ModelManagerWindow(AppKit.NSWindow):
         if not model.get("enabled", False):
             default_btn.setEnabled_(False)
         cv.addSubview_(default_btn)
+
+        # 推理能力提示：已自动探测写回 → 展示说明（可带当前窗口进度）；窗口进行中 → 展示探测进度
+        # （is_reasoning 由 model_reasoning 每 20 回合自动回写，仅展示、不可手动编辑）
+        _isr = model.get("is_reasoning")
+        _probe_n = 0
+        try:
+            from model_reasoning import snapshot as _reason_snapshot
+            _probe_n = (_reason_snapshot().get(model.get("name")) or {}).get("n") or 0
+        except Exception:
+            pass
+        if _isr or _probe_n > 0:
+            hint_label = AppKit.NSTextField.alloc().initWithFrame_(
+                Foundation.NSMakeRect(10, 5, card_width - 20, 14))
+            if _isr:
+                hint_text = "🧠 由模型自动探测 · 每 20 回合更新一次"
+                if 0 < _probe_n < 20:
+                    hint_text += f"（当前已累计 {_probe_n}/20 回合）"
+            else:
+                hint_text = f"🧠 推理能力探测中 · 已累计 {_probe_n}/20 回合（自动回写，结果仅展示）"
+            hint_label.setStringValue_(hint_text)
+            hint_label.setBezeled_(False)
+            hint_label.setDrawsBackground_(False)
+            hint_label.setEditable_(False)
+            hint_label.setFont_(AppKit.NSFont.systemFontOfSize_(9))
+            hint_color = getattr(AppKit.NSColor, "tertiaryLabelColor", None) or AppKit.NSColor.grayColor()
+            hint_label.setTextColor_(hint_color)
+            cv.addSubview_(hint_label)
 
         return card
 
@@ -299,6 +338,24 @@ class ModelManagerWindow(AppKit.NSWindow):
         else:
             enabled_checkbox.setState_(AppKit.NSControlStateValueOn)  # 新建默认启用
         view.addSubview_(enabled_checkbox)
+
+        # 视觉（多模态）开关
+        vision_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(200, y, 50, 25))
+        vision_label.setStringValue_("视觉:")
+        vision_label.setBezeled_(False)
+        vision_label.setDrawsBackground_(False)
+        vision_label.setEditable_(False)
+        view.addSubview_(vision_label)
+        vision_checkbox = AppKit.NSButton.alloc().initWithFrame_(Foundation.NSMakeRect(250, y - 2, 90, 25))
+        vision_checkbox.setButtonType_(AppKit.NSSwitchButton)
+        vision_checkbox.setTitle_("多模态")
+        if model_data:
+            vision_checkbox.setState_(
+                AppKit.NSControlStateValueOn if model_data.get("vision", False) else AppKit.NSControlStateValueOff)
+        else:
+            vision_checkbox.setState_(AppKit.NSControlStateValueOff)
+        view.addSubview_(vision_checkbox)
+
         y -= 35
 
         # 回复字数
@@ -314,6 +371,23 @@ class ModelManagerWindow(AppKit.NSWindow):
         else:
             tokens_input.setStringValue_("30")
         view.addSubview_(tokens_input)
+        y -= 30
+
+        # 视觉回复字数：仅带图请求生效，与上方「回复字数」相互独立，
+        # 避免为看图识别而抬高闲聊额度造成 token 浪费。
+        vtokens_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(0, y, 90, 25))
+        vtokens_label.setStringValue_("视觉回复字数:")
+        vtokens_label.setBezeled_(False);
+        vtokens_label.setDrawsBackground_(False);
+        vtokens_label.setEditable_(False)
+        view.addSubview_(vtokens_label)
+        vtokens_input = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(95, y, 100, 25))
+        if model_data:
+            vtokens_input.setStringValue_(str(model_data.get("vision_max_reply_tokens", 4000)))
+        else:
+            vtokens_input.setStringValue_("4000")
+        vtokens_input.setToolTip_("仅在带图（视觉）请求时生效；纯文本闲聊仍使用上方「回复字数」。")
+        view.addSubview_(vtokens_input)
         y -= 30
 
         # ─── 参数建议说明 ───
@@ -350,7 +424,9 @@ class ModelManagerWindow(AppKit.NSWindow):
             api_url = url_input.stringValue().strip()
             api_key = key_input.stringValue().strip()
             enabled = (enabled_checkbox.state() == AppKit.NSControlStateValueOn)
+            vision_enabled = (vision_checkbox.state() == AppKit.NSControlStateValueOn)
             max_tokens = int(tokens_input.stringValue()) if tokens_input.stringValue().isdigit() else 30
+            vision_tokens = int(vtokens_input.stringValue()) if vtokens_input.stringValue().isdigit() else 4000
             if not name or not api_url:
                 return
 
@@ -372,9 +448,14 @@ class ModelManagerWindow(AppKit.NSWindow):
                 "api_url": api_url,
                 "api_key": api_key,
                 "enabled": enabled,
+                "vision": vision_enabled,
                 "max_reply_tokens": max_tokens,
+                "vision_max_reply_tokens": vision_tokens,
                 "default": is_default
             }
+            # 自动探测成果随配置持久化，编辑保存时必须继承，不得被抹掉
+            if edit_idx is not None and edit_idx < len(models):
+                new_model["is_reasoning"] = bool(models[edit_idx].get("is_reasoning", False))
 
             if edit_idx is not None:
                 models[edit_idx] = new_model

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>文件树图标预览</title>
+<style>
+body{font:13px/1.5 -apple-system,SF Pro Text,Helvetica,Arial,sans-serif;padding:24px;background:#FAFAFA;color:#222;margin:0;}
+h1{font-size:16px;margin:0 0 16px;color:#333}
+h2{font-size:13px;margin:18px 0 8px;color:#666;font-weight:500}
+.row{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;font-size:12px;}
+.row:hover{background:#F0F0F0}
+.row.cur{background:#E6F4FF}
+.tr-name{flex:1;color:#222}
+.ico{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center}
+.tip{font-size:10px;color:#D4380D;background:#FFF1F0;border:1px solid #FFCCC7;border-radius:6px;padding:0 5px;line-height:14px;font-weight:500}
+.ico-dir{color:#D48806}.ico-txt{color:#1677FF}.ico-img{color:#389E0D}.ico-other{color:#D4380D}
+.other-name{color:#D4380D;font-weight:500}
+.grid{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;background:#fff;padding:16px;border-radius:8px;border:1px solid #EEE;max-width:480px}
+.legend{display:flex;gap:16px;margin-bottom:12px;font-size:11px;color:#666}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.compare{display:flex;gap:24px;align-items:flex-start}
+.col{flex:1;background:#fff;padding:14px;border-radius:8px;border:1px solid #EEE}
+.col h3{margin:0 0 10px;font-size:12px;color:#888;font-weight:500}
+.old-ico{width:13px;height:13px;color:#999;display:inline-block}
+</style></head><body>
+<h1>文件树图标 · 新旧对比</h1>
+<div class="compare">
+<div class="col"><h3>旧版（参考截图）</h3>
+<div class="row"><span class="old-ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5h4l1.2 1.5H14v7.5H2z"/></svg></span><span class="tr-name">📁 文件夹 MVP功能说明</span></div>
+<div class="row"><span class="old-ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/></svg></span><span class="tr-name">📄 MVP说明V1.0.md（可读文本）</span></div>
+<div class="row"><span class="old-ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><circle cx="5.5" cy="6" r="1.2"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2.8-2.8 2.2 2.2"/></svg></span><span class="tr-name">🖼  cover.png（可读图片）</span></div>
+<div class="row"><span class="old-ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3.5 8h9M8 3.5v9"/></svg></span><span class="tr-name">＋ 桌面宠物.base（不可预览）</span></div>
+</div>
+<div class="col"><h3>新版</h3>
+<div class="row"><span class="ico ico-dir">'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.2h4l1.4 1.6H14v7.2H2z" fill="#FFD580" fill-opacity="0.55"/><path d="M2 4.2h4l1.4 1.6H14v7.2H2z"/></svg>'</span><span class="tr-name">MVP功能说明（目录）</span></div>
+<div class="row"><span class="ico ico-txt">'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z" fill="#A6D7FF" fill-opacity="0.35"/><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><path d="M5.7 7.5h4.6M5.7 9.5h4.6M5.7 11.5h3"/></svg>'</span><span class="tr-name">MVP说明V1.0.md（可读文本）</span></div>
+<div class="row"><span class="ico ico-img">'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="#C7E9C0" fill-opacity="0.45"/><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><circle cx="5.5" cy="6" r="1.2"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2.8-2.8 2.2 2.2"/></svg>'</span><span class="tr-name">cover.png（可读图片）</span></div>
+<div class="row"><span class="ico ico-other">'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z" fill="#FFB880" fill-opacity="0.35"/><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><path d="M11.4 11.2l-2-3.4-2 3.4z" fill="#F59E0B" stroke="#F59E0B" stroke-linejoin="round"/><path d="M9.4 9.4v.9" stroke="#fff" stroke-width="1.2"/><circle cx="9.4" cy="11.4" r=".45" fill="#fff" stroke="none"/></svg>'</span><span class="other-name">桌面宠物.base（不可预览）</span><span class="tip">不可预览</span></div>
+</div>
+</div>
+</body></html>

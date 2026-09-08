@@ -12,6 +12,27 @@ from typing import Optional, Dict, Any, List
 
 DB_FILENAME = "audit.db"
 
+# 模块级「审计后」钩子：create_log_entry 成功落库后逐个调用（惰性注册、零依赖）。
+# 消费者（如记忆系统技能经验蒸馏 experience_distill）在 import 时自注册；
+# 钩子必须能容忍任意异常（内部 try 包裹），绝不反向影响审计写库。
+_AFTER_LOG_HOOKS = []
+
+
+def register_after_log_hook(fn):
+    """注册审计后钩子 fn(**kwargs)；幂等（重复注册无效）。"""
+    if callable(fn) and fn not in _AFTER_LOG_HOOKS:
+        _AFTER_LOG_HOOKS.append(fn)
+
+
+def _notify_after_log(session_id, user_input, tool_calls, output_content, status):
+    for _h in list(_AFTER_LOG_HOOKS):
+        try:
+            _h(session_id=session_id, user_input=user_input,
+               tool_calls=tool_calls, output_content=output_content,
+               status=status)
+        except Exception:
+            pass
+
 
 class AuditLogger:
     def __init__(self, db_path: str = None):
@@ -78,6 +99,36 @@ class AuditLogger:
             )
             conn.commit()
 
+            # V8 多模态：兼容旧库，追加图片相关字段
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(audit_logs)").fetchall()]
+            if "has_image" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN has_image INTEGER DEFAULT 0")
+            if "image_count" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN image_count INTEGER DEFAULT 0")
+            if "image_paths" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN image_paths TEXT")
+            if "original_image_bytes" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN original_image_bytes INTEGER DEFAULT 0")
+            if "compressed_image_bytes" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN compressed_image_bytes INTEGER DEFAULT 0")
+            if "image_details" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN image_details TEXT")
+
+            # V9 思考模式 / Token 用量 / 思维链：兼容旧库，追加相关字段
+            if "is_reasoning" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN is_reasoning INTEGER DEFAULT 0")
+            if "reasoning_effort" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN reasoning_effort TEXT")
+            if "prompt_tokens" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN prompt_tokens INTEGER DEFAULT 0")
+            if "completion_tokens" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN completion_tokens INTEGER DEFAULT 0")
+            if "total_tokens" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN total_tokens INTEGER DEFAULT 0")
+            if "reasoning_content" not in cols:
+                conn.execute("ALTER TABLE audit_logs ADD COLUMN reasoning_content TEXT")
+            conn.commit()
+
     def create_log_entry(
             self,
             session_id: str,
@@ -90,6 +141,19 @@ class AuditLogger:
             total_duration_ms: Optional[float] = None,
             status: str = "success",
             error_detail: Optional[str] = None,  # 新增：详细错误信息
+            has_image: bool = False,
+            image_count: int = 0,
+            image_paths: Optional[list] = None,  # V8 多模态：图片路径列表
+            original_image_bytes: int = 0,       # 图片总原始字节数（所有图片之和）
+            compressed_image_bytes: int = 0,     # 图片总压缩后字节数
+            image_details: Optional[list] = None,  # 每张图片明细：[{path,width,height,original_bytes,compressed_bytes}]
+            # V9 思考模式 / Token 用量 / 思维链
+            is_reasoning: bool = False,
+            reasoning_effort: Optional[str] = None,
+            prompt_tokens: Optional[int] = None,
+            completion_tokens: Optional[int] = None,
+            total_tokens: Optional[int] = None,
+            reasoning_content: Optional[str] = None,
     ) -> str:
         """
         记录一次完整的 Agent 交互
@@ -119,8 +183,13 @@ class AuditLogger:
                     dispatch_selected_agent, dispatch_confidence,
                     agent_id, agent_name, agent_model,
                     output_content, output_type, error_detail,
-                    total_duration_ms, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    total_duration_ms, status,
+                    has_image, image_count, image_paths,
+                    original_image_bytes, compressed_image_bytes, image_details,
+                    is_reasoning, reasoning_effort,
+                    prompt_tokens, completion_tokens, total_tokens,
+                    reasoning_content
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
                     log_id,
@@ -144,6 +213,18 @@ class AuditLogger:
                     error_detail,  # 新增字段
                     total_duration_ms,
                     status,
+                    1 if has_image else 0,
+                    image_count or 0,
+                    self._serialize(image_paths) if image_paths else None,
+                    int(original_image_bytes or 0),
+                    int(compressed_image_bytes or 0),
+                    self._serialize(image_details) if image_details else None,
+                    1 if is_reasoning else 0,
+                    reasoning_effort,
+                    int(prompt_tokens or 0),
+                    int(completion_tokens or 0),
+                    int(total_tokens or 0),
+                    reasoning_content,
                 ),
             )
 
@@ -175,6 +256,12 @@ class AuditLogger:
                         ),
                     )
             conn.commit()
+        # 审计写库成功后通知钩子（记忆经验蒸馏等消费方）；钩子异常内部已隔离
+        try:
+            _notify_after_log(session_id, user_input, tool_calls,
+                              output_content, status)
+        except Exception:
+            pass
         return log_id
 
     def _serialize(self, obj):
@@ -206,7 +293,10 @@ class AuditLogger:
                     dispatch_method, dispatch_keyword,
                     agent_name, agent_model,
                     output_content, output_type, error_detail,
-                    total_duration_ms, status
+                    total_duration_ms, status,
+                    is_reasoning, reasoning_effort,
+                    prompt_tokens, completion_tokens, total_tokens,
+                    reasoning_content
                 FROM audit_logs 
                 ORDER BY timestamp DESC 
                 LIMIT ? OFFSET ?

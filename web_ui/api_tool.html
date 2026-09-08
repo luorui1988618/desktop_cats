@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AI Tool 工具编辑器</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.wrap{padding:16px 18px 96px}
+.hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);
+  background:var(--ant-color-fill);border-radius:var(--ant-border-radius);
+  padding:8px 12px;line-height:1.7;margin:0 0 12px}
+.split{display:flex;gap:14px;align-items:flex-start}
+.left{width:280px;flex-shrink:0;display:flex;flex-direction:column;
+  max-height:calc(100vh - 220px);min-height:420px}
+#tlist{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
+.right{flex:1;min-width:0}
+
+.trow{cursor:pointer;position:relative}
+.trow.sel{background:var(--ant-color-primary-bg)}
+.trow.sel .row-name{color:var(--ant-color-primary-text)}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.dot.on{background:var(--ant-color-success)}
+.dot.off{background:var(--ant-color-text-quaternary)}
+.tag-code{background:var(--ant-color-fill);color:var(--ant-color-text-tertiary);
+  font-size:var(--ant-font-size-xs);padding:0 5px;border-radius:var(--ant-border-radius-sm);flex-shrink:0}
+.listbtns{display:flex;gap:8px;margin-top:10px;flex-shrink:0}
+.listbtns .btn{flex:1}
+
+.field{margin-bottom:14px}
+.f-title{font-size:var(--ant-font-size-sm);font-weight:500;color:var(--ant-color-text);
+  margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.f-title em{font-style:normal;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);font-weight:400}
+textarea{width:100%;line-height:1.6}
+textarea#f_schema{min-height:340px}
+textarea#f_ac{min-height:170px}
+textarea#f_hint{min-height:110px}
+/* 行高加大：输入类字段也更舒展 */
+.right input[type=text]{height:38px;font-size:var(--ant-font-size)}
+.right textarea{padding:9px 12px;font-size:13px}
+.right select.ant-select{height:38px}
+.mono textarea,.mono input[type=text]{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+.ro-note{display:none;background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);
+  border-radius:var(--ant-border-radius);padding:8px 12px;font-size:var(--ant-font-size-xs);
+  margin-bottom:12px;line-height:1.7}
+.enable-row{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-top:1px dashed var(--ant-color-border-secondary);padding-top:12px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <span class="header-title">AI Tool 工具编辑器</span>
+    <span class="badge">Web UI</span>
+  </div>
+  <div class="hint">管理「模型通过 tool_calls 调用的工具」定义（config.json → api_tools.tools）。保存后全局设置卡片即时刷新；模型真正调用需重启应用。schema 必填且须含 name + description（缺则重启后工具被跳过）。代码注册工具只读。</div>
+
+  <div class="split">
+    <!-- 左：工具列表 -->
+    <div class="card left">
+      <div class="card-title"><span>工具列表</span><span class="card-sub" id="tcount"></span></div>
+      <div id="tlist" class="list"></div>
+      <div class="listbtns">
+        <button class="btn btn-primary btn-sm" data-bridge='{"action":"new"}'>+ 新建工具</button>
+        <button class="btn btn-danger btn-sm" id="delBtn" data-bridge='{"action":"delete"}'>删除选中</button>
+      </div>
+    </div>
+
+    <!-- 右：工具定义编辑 -->
+    <div class="card right">
+      <div class="card-title"><span id="editTitle">工具定义</span></div>
+      <div class="ro-note" id="roNote">代码注册工具（api_tool_registry 提供），不可在配置中编辑。</div>
+      <div id="editor">
+        <div class="field"><div class="f-title"><span>名称</span><em>name · 唯一标识</em></div>
+          <input type="text" id="f_name" placeholder="如 accounting_write"></div>
+        <div class="field"><div class="f-title"><span>描述</span><em>description · 告知模型该工具的用途</em></div>
+          <input type="text" id="f_desc" placeholder="一句话说明工具做什么"></div>
+        <div class="field"><div class="f-title"><span>行为</span><em>action · 内置通用执行器</em></div>
+          <select class="ant-select" id="f_action"></select>
+          <div class="f-hint">切换行为时，若 schema 未被手动修改会按新行为自动重生成；否则请自行调整 schema 的 parameters 与 description。</div></div>
+        <div class="field mono"><div class="f-title"><span>action_config</span><em>JSON · 行为参数（目标目录 / 模板等）</em></div>
+          <textarea id="f_ac" spellcheck="false" placeholder='{}'></textarea></div>
+        <div class="field"><div class="f-title"><span>system_hint</span><em>运行时注入的补充说明（可选）</em></div>
+          <textarea id="f_hint" spellcheck="false"></textarea></div>
+        <div class="field mono"><div class="f-title"><span>schema</span><em>JSON · 必填</em></div>
+          <textarea id="f_schema" spellcheck="false" placeholder='{"name":"...","description":"...","parameters":{"type":"object","properties":{}}}'></textarea></div>
+        <div class="enable-row">
+          <span style="font-size:var(--ant-font-size-sm)">启用该工具</span>
+          <label class="switch"><input type="checkbox" id="f_enabled"><span class="sw-track"></span><span class="sw-label"></span></label>
+        </div>
+      </div>
+      <div class="empty" id="noSel" style="display:none">未选中工具</div>
+    </div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>关闭</button>
+  <button class="btn btn-primary" data-bridge='{"action":"save"}'>保存</button>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2600);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+var DATA = window.__PAGE_DATA__ || {tools:[], code_tools:[], actions:[]};
+var configTools = (DATA.tools||[]).map(function(t){ return JSON.parse(JSON.stringify(t)); });
+var codeTools = DATA.code_tools || [];
+var ACTIONS = DATA.actions || ['echo'];
+var state = {selected:null};
+var lastTmpl = null; // 当前 schema 是否源自自动模板（用于 action 切换自动重生成）
+
+function getSel(){ return findTool(state.selected); }
+function findTool(name){
+  for (var i=0;i<configTools.length;i++) if (configTools[i].name === name) return configTools[i];
+  return null;
+}
+function isCode(name){ return codeTools.indexOf(name) >= 0; }
+
+function schemaTemplate(action, name){
+  var s;
+  if (action === 'append_markdown_table'){
+    s = {name:name, description:'把结构化记录按行追加写入账本 md 文件',
+      parameters:{type:'object', properties:{records:{type:'array', description:'要写入的记录列表',
+        items:{type:'object', properties:{date:{type:'string', description:'日期 YYYY-MM-DD'},
+          category:{type:'string', description:'分类'}, amount:{type:'string', description:'金额'},
+          note:{type:'string', description:'备注(可选)'}},
+          required:['date','category','amount']}}}, required:['records']}};
+  } else if (action === 'append_text'){
+    s = {name:name, description:'把文本追加到文件',
+      parameters:{type:'object', properties:{text:{type:'string', description:'要写入的文本'}},
+        required:['text']}};
+  } else {
+    s = {name:name, description:'回显处理结果',
+      parameters:{type:'object', properties:{}, required:[]}};
+  }
+  return JSON.stringify(s, null, 2);
+}
+
+function nextName(){
+  var used = {};
+  configTools.forEach(function(t){ used[t.name] = 1; });
+  codeTools.forEach(function(n){ used[n] = 1; });
+  var base = 'new_tool', i = 1, n = base;
+  while (used[n]) { n = base + '_' + (i++); }
+  return n;
+}
+
+function renderList(){
+  var html = '';
+  if (!configTools.length && !codeTools.length){
+    html = '<div class="empty">暂无工具，点击「+ 新建工具」开始</div>';
+  }
+  configTools.forEach(function(t){
+    html += '<div class="row trow' + (state.selected === t.name ? ' sel' : '') + '" data-name="' + esc(t.name) + '">'
+      + '<span class="dot ' + (t.enabled ? 'on' : 'off') + '"></span>'
+      + '<span class="row-name">' + esc(t.name) + '</span>'
+      + '</div>';
+  });
+  codeTools.forEach(function(n){
+    html += '<div class="row trow' + (state.selected === n ? ' sel' : '') + '" data-name="' + esc(n) + '">'
+      + '<span class="dot on" style="opacity:.55"></span>'
+      + '<span class="row-name" style="color:var(--ant-color-text-tertiary)">' + esc(n) + '</span>'
+      + '<span class="tag-code">代码</span>'
+      + '</div>';
+  });
+  document.getElementById('tlist').innerHTML = html;
+  document.getElementById('tcount').textContent =
+    (configTools.length ? '配置 ' + configTools.length : '') +
+    (codeTools.length ? (configTools.length ? ' · ' : '') + '代码 ' + codeTools.length : '');
+  var code = state.selected ? isCode(state.selected) : false;
+  document.getElementById('delBtn').style.opacity = (!state.selected || code) ? '.45' : '1';
+}
+
+function setFormEditable(editable){
+  ['f_name','f_desc','f_action','f_ac','f_hint','f_schema','f_enabled'].forEach(function(id){
+    var el = document.getElementById(id);
+    el.disabled = !editable;
+  });
+  document.getElementById('roNote').style.display = editable ? 'none' : 'block';
+}
+
+function fillEditor(){
+  var editor = document.getElementById('editor');
+  var noSel = document.getElementById('noSel');
+  // 优先按 state.selected 判定(codeTool / configTool / 未选中)
+  var selName = state.selected;
+  if (!selName){
+    document.getElementById('editTitle').textContent = '工具定义';
+    editor.style.display = 'none'; noSel.style.display = '';
+    setFormEditable(false);
+    renderList(); return;
+  }
+  var code = isCode(selName);
+  var t = getSel();   // configTools 里查(codeTool 这里返回 null)
+  document.getElementById('editTitle').textContent = '工具定义：' + selName;
+  editor.style.display = ''; noSel.style.display = 'none';
+  setFormEditable(!code);
+  if (code){
+    document.getElementById('f_name').value = selName;
+    document.getElementById('f_desc').value = '（代码注册工具，由 api_tool_registry 提供）';
+    document.getElementById('f_action').value = 'echo';
+    document.getElementById('f_ac').value = '{}';
+    document.getElementById('f_hint').value = '';
+    document.getElementById('f_schema').value = '{}';
+    document.getElementById('f_enabled').checked = true;
+    lastTmpl = null;
+    renderList(); return;
+  }
+  document.getElementById('f_name').value = t.name || '';
+  document.getElementById('f_desc').value = t.description || '';
+  document.getElementById('f_action').value = (ACTIONS.indexOf(t.action) >= 0) ? t.action : 'echo';
+  document.getElementById('f_ac').value = t.action_config || '{}';
+  document.getElementById('f_hint').value = t.system_hint || '';
+  document.getElementById('f_schema').value = t.schema || '{}';
+  document.getElementById('f_enabled').checked = !!t.enabled;
+  var cur = String(t.schema||'').trim();
+  lastTmpl = (cur === schemaTemplate(t.action || 'echo', t.name).trim()) ? String(t.schema) : null;
+  renderList();
+}
+
+function collect(){
+  var t = getSel();
+  if (!t) return;
+  t.name = document.getElementById('f_name').value;
+  t.description = document.getElementById('f_desc').value;
+  t.action = document.getElementById('f_action').value;
+  t.action_config = document.getElementById('f_ac').value;
+  t.system_hint = document.getElementById('f_hint').value;
+  t.schema = document.getElementById('f_schema').value;
+  t.enabled = document.getElementById('f_enabled').checked;
+}
+function commitForm(){
+  if (state.selected && findTool(state.selected) && !isCode(state.selected)) collect();
+}
+
+function newTool(){
+  var name = nextName();
+  configTools.push({name:name, description:'', action:'echo',
+    action_config:'{}', system_hint:'',
+    schema:schemaTemplate('echo', name), enabled:true});
+  state.selected = name;
+  lastTmpl = schemaTemplate('echo', name);
+  fillEditor();
+  showToast('已新建「' + name + '」（echo 默认 schema，可改）');
+}
+function deleteSelected(){
+  var name = state.selected;
+  if (!name || isCode(name)) return;
+  // 规则：所有删除操作必须先弹确认层（删除仍可在点「保存」前撤销）
+  window.showConfirm({
+    title: '删除工具',
+    message: '确认删除工具「' + name + '」？\n点击「保存」后才会真正写入配置。',
+    okText: '删除', danger: true,
+    onOk: function(){
+      var i = -1;
+      for (var k=0;k<configTools.length;k++) if (configTools[k].name === name){ i = k; break; }
+      if (i < 0) return;
+      configTools.splice(i, 1);
+      state.selected = configTools.length ? configTools[0].name : null;
+      lastTmpl = null;
+      fillEditor();
+      showToast('已删除「' + name + '」（保存后生效）');
+    }
+  });
+}
+function saveAll(){
+  commitForm();
+  bridge({action:'save', tools: configTools});
+}
+
+// ---- action 切换：schema 若仍是自动模板则跟随重生成 ----
+document.getElementById('f_action').addEventListener('change', function(){
+  var t = getSel();
+  if (!t || isCode(t.name)) return;
+  var cur = String(t.schema||'').trim();
+  if (lastTmpl && cur === String(lastTmpl).trim()){
+    var next = schemaTemplate(t.action, t.name);
+    t.schema = next; lastTmpl = next;
+    document.getElementById('f_schema').value = next;
+    showToast('已按 ' + t.action + ' 重生成 schema');
+  } else {
+    lastTmpl = null;
+  }
+});
+// ---- name 即时同步左侧行名 ----
+document.getElementById('f_name').addEventListener('input', function(){
+  var t = getSel();
+  if (!t || isCode(t.name)) return;
+  t.name = document.getElementById('f_name').value;
+  var row = document.querySelector('.trow.sel .row-name');
+  if (row) row.textContent = document.getElementById('f_name').value || ' ';
+});
+
+// ---- 点击委托 ----
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (t){
+    var p;
+    try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+    if (p.action === 'new') newTool();
+    else if (p.action === 'delete') deleteSelected();
+    else if (p.action === 'save') saveAll();
+    else if (p.action === 'close') bridge({action:'close'});
+    return;
+  }
+  var row = e.target.closest ? e.target.closest('.trow') : null;
+  if (row){
+    var nm = row.getAttribute('data-name');
+    if (nm && nm !== state.selected){
+      commitForm();
+      state.selected = nm;
+      lastTmpl = null;
+      fillEditor();
+    }
+  }
+});
+
+renderList();
+fillEditor();
+</script>
+</body>
+</html>

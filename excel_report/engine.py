@@ -182,8 +182,8 @@ class ReportEngine:
                             for cell in row:
                                 values.append(cell.value)
                         results[field] = values if len(values) > 1 else values[0] if values else None
-                    except:
-                        pass
+                    except Exception as e:
+                        print(f"[WARN] 读取输出字段 '{field}' 失败，已跳过: {e}")
 
         if not output_fields:
             for sheet_name in wb.sheetnames:
@@ -202,5 +202,5 @@ class ReportEngine:
             if hasattr(wb, '_temp_dir'):
                 wb.close()
                 shutil.rmtree(wb._temp_dir, ignore_errors=True)
-        except:
-            pass
+        except Exception as e:
+            print(f"[WARN] 关闭工作簿/清理临时文件失败: {e}")

@@ -1087,7 +1087,7 @@ class PPTskill(BaseSkill):
                         if num <= topic_count and num > best_num:
                             best_num = num
                             best = layout
-                    except:
+                    except (ValueError, IndexError):
                         continue
             if best:
                 return best

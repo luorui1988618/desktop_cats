@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>原子动作管理</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .container{max-width:1060px}
+  .toolbar{display:flex;align-items:center;gap:12px;margin:2px 4px 16px;flex-wrap:wrap}
+  .toolbar .tt{font-size:15px;font-weight:600}
+  .toolbar .hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+
+  /* 动作卡片 */
+  .ac-card{background:var(--ant-color-bg-container);
+    border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);
+    box-shadow:var(--ant-box-shadow-card);
+    padding:14px 16px;margin-bottom:12px;}
+  .ac-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .ac-name{font-size:var(--ant-font-size-lg);font-weight:600}
+  .ac-meta{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+  .ac-head .sp{flex:1}
+  .ac-head .btn-group{display:flex;gap:6px;flex-wrap:wrap}
+
+  /* 三张缩略图：固定 88×88，紧凑展示 */
+  .ac-body{display:grid;grid-template-columns:88px 88px 88px 1fr;gap:14px;align-items:start}
+  .ac-thumb{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:88px}
+  .ac-thumb .lbl{font-size:11px;color:var(--ant-color-text-tertiary);
+    text-align:center;font-weight:500}
+  .ac-thumb .frame{
+    width:88px;height:88px;background:var(--ant-color-fill);
+    border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius);
+    overflow:hidden;display:flex;align-items:center;justify-content:center;
+    color:var(--ant-color-text-quaternary);font-size:24px}
+  .ac-thumb .frame img{width:100%;height:100%;object-fit:cover;display:block}
+  .ac-thumb .btn{width:100%;padding:0 6px}
+
+  /* 右侧参数摘要 */
+  .ac-info{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:var(--ant-font-size-sm)}
+  .ac-info .row{display:flex;gap:10px;line-height:1.5;align-items:baseline}
+  .ac-info .row .k{color:var(--ant-color-text-tertiary);flex-shrink:0;width:90px}
+  .ac-info .row .v{color:var(--ant-color-text);flex:1;min-width:0;word-break:break-all}
+  .ac-info .row .v.muted{color:var(--ant-color-text-quaternary);font-style:italic}
+  .ac-info .row.row-full{grid-column:1/-1}
+  .ac-info .colors{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}
+  .ac-info .color-chip{width:18px;height:18px;border-radius:4px;
+    border:1px solid var(--ant-color-border-secondary);display:inline-block}
+
+  /* 通用弹层（新增 / 重命名） */
+  .md-mask{position:fixed;inset:0;z-index:140;background:rgba(0,0,0,.4);
+    display:flex;align-items:center;justify-content:center}
+  .md-dialog{width:min(420px,92vw);background:var(--ant-color-bg-container);
+    border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);
+    box-shadow:var(--box-shadow-1, 0 6px 16px rgba(0,0,0,.1));
+    padding:18px 20px 14px}
+  .md-dialog.wide{width:min(720px,94vw);max-height:90vh;overflow:auto}
+  .md-title{font-size:var(--ant-font-size);font-weight:600;margin-bottom:12px}
+  .md-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
+  .form-item{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+  .form-item .f-label{width:100px;flex-shrink:0;padding-top:6px;
+    color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm)}
+  .form-item .f-main{flex:1;min-width:0}
+  .form-item .f-main input{width:100%}
+  .step-section{border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius);padding:10px 12px;margin-bottom:10px}
+  .step-section .step-title{font-weight:600;font-size:var(--ant-font-size-sm);
+    margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .corner-grid{display:grid;grid-template-columns:repeat(2, 1fr);gap:6px 14px;
+    margin-top:8px;padding-left:8px}
+  .corner-item{display:flex;gap:6px;align-items:center;font-size:var(--ant-font-size-xs)}
+  .corner-item input[type=number]{width:60px;height:24px;font-size:var(--ant-font-size-xs)}
+  .color-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .color-row .color-chip{cursor:pointer;position:relative}
+  .color-row .color-chip .x{position:absolute;top:-6px;right:-6px;
+    width:14px;height:14px;background:var(--ant-color-error);color:#fff;
+    border-radius:50%;font-size:10px;line-height:14px;text-align:center;
+    display:none}
+  .color-row .color-chip:hover .x{display:block}
+
+  .empty{padding:48px 0;text-align:center;color:var(--ant-color-text-tertiary)}
+
+  /* 分页条 —— Ant 风：圆角描边按钮 + 主色高亮 + 禁用态 */
+  .pager{display:flex;align-items:center;justify-content:center;gap:6px;
+    margin-top:18px;padding:6px 0 2px;flex-wrap:wrap}
+  .pager .pg-info{color:var(--ant-color-text-tertiary);
+    font-size:var(--ant-font-size-sm);margin:0 10px;white-space:nowrap}
+  .pager .pg-jump{display:inline-flex;align-items:center;gap:4px;
+    color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-left:6px}
+  .pager .pg-jump input{width:42px;height:24px;border:1px solid var(--ant-color-border);
+    border-radius:var(--ant-border-radius-sm);background:var(--ant-color-bg-container);
+    color:var(--ant-color-text);font-size:var(--ant-font-size-xs);text-align:center;
+    padding:0 4px;}
+  .pager .pg-jump input:focus{outline:none;border-color:var(--ant-color-primary);
+    box-shadow:0 0 0 2px var(--ant-color-primary-bg)}
+  .pg-btn{min-width:32px;height:32px;padding:0 10px;border:1px solid var(--ant-color-border);
+    border-radius:var(--ant-border-radius);background:var(--ant-color-bg-container);
+    color:var(--ant-color-text);font-size:var(--ant-font-size-sm);
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    user-select:none;transition:all .2s;line-height:1}
+  .pg-btn:hover:not(:disabled):not(.active){
+    border-color:var(--ant-color-primary);color:var(--ant-color-primary)}
+  .pg-btn.active{border-color:var(--ant-color-primary);color:var(--ant-color-primary);
+    background:var(--ant-color-primary-bg);font-weight:600}
+  .pg-btn:disabled{opacity:.4;cursor:not-allowed}
+  .pg-btn.dots{border-color:transparent;background:transparent;color:var(--ant-color-text-tertiary);
+    cursor:default}
+  .pg-sizes{display:inline-flex;align-items:center;gap:4px;
+    color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-left:10px}
+  .pg-sizes .pg-btn{min-width:auto;height:24px;padding:0 8px;font-size:var(--ant-font-size-xs)}
+
+  /* ===========================
+     生成动作序列参数弹层（UI 升级）
+     - 头部分级（主标题 + 动作 chip + 关闭）
+     - step-section 头部 nav-bar 风格 + 右上总开关
+     - 4 角勾选带 on/off 视觉态（联动 number 灰态）
+     - 「+ 添加颜色」改 dashed chip
+     - 缩放/距离参数改 inline 行内控件
+     - 底部按钮主次分明 + 顶分隔
+     =========================== */
+  .gen-dialog{width:min(680px,94vw);padding:20px 22px 16px}
+  .gen-dialog .gd-head{
+    display:flex;align-items:flex-start;gap:10px;
+    padding-bottom:14px;margin-bottom:16px;
+    border-bottom:1px solid var(--ant-color-border-secondary);
+  }
+  .gen-dialog .gd-head .gd-titles{flex:1;min-width:0}
+  .gen-dialog .gd-head .gd-title{
+    font-size:var(--ant-font-size-lg);font-weight:600;
+    letter-spacing:.2px;color:var(--ant-color-text);line-height:1.4;
+  }
+  .gen-dialog .gd-head .gd-meta{
+    margin-top:8px;display:flex;align-items:center;gap:8px;
+    font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  }
+  .gen-dialog .gd-head .gd-meta-label{
+    text-transform:uppercase;letter-spacing:.6px;font-weight:500;
+  }
+  .gen-dialog .gd-head .gd-meta-chip{
+    background:var(--ant-color-primary-bg);color:var(--ant-color-primary);
+    font-weight:600;padding:3px 12px;border-radius:var(--ant-border-radius);
+    font-size:var(--ant-font-size-sm);letter-spacing:.2px;
+  }
+  .gen-dialog .gd-head .gd-close{
+    border:1px solid transparent;background:transparent;
+    width:30px;height:30px;border-radius:var(--ant-border-radius);
+    font-size:22px;line-height:1;color:var(--ant-color-text-tertiary);
+    cursor:pointer;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    transition:all .15s;
+  }
+  .gen-dialog .gd-head .gd-close:hover{
+    background:var(--ant-color-fill-secondary);color:var(--ant-color-text);
+  }
+
+  /* step-section 升级 */
+  .step-section{
+    border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius);
+    margin-bottom:14px;overflow:hidden;
+    background:var(--ant-color-bg-container);
+  }
+  .step-section .step-head{
+    display:flex;align-items:center;gap:10px;
+    padding:11px 14px;
+    background:linear-gradient(180deg, var(--ant-color-fill-quaternary) 0%, var(--ant-color-bg-container) 100%);
+    border-bottom:1px solid var(--ant-color-border-secondary);
+  }
+  .step-section .step-head .step-num{
+    width:22px;height:22px;border-radius:50%;
+    background:var(--ant-color-primary-bg);color:var(--ant-color-primary);
+    display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;flex-shrink:0;
+  }
+  .step-section .step-head .step-name{
+    font-weight:600;font-size:var(--ant-font-size);
+    color:var(--ant-color-text);
+  }
+  .step-section .step-head .step-path{
+    color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);
+    font-weight:400;margin-left:6px;
+  }
+  .step-section .step-head .spacer{flex:1}
+  .step-section .step-head .step-toggle{
+    display:flex;align-items:center;gap:6px;cursor:pointer;
+    user-select:none;font-size:var(--ant-font-size-sm);
+    color:var(--ant-color-text-secondary);font-weight:500;
+    padding:3px 8px;border-radius:var(--ant-border-radius);
+    transition:background .15s;
+  }
+  .step-section .step-head .step-toggle:hover{
+    background:var(--ant-color-fill-secondary);
+  }
+  .step-section .step-head .step-toggle input{
+    accent-color:var(--ant-color-primary);width:14px;height:14px;
+  }
+  .step-section .step-body{padding:14px}
+  .step-section.is-off .step-body{display:none}
+  .step-section.is-off .step-head{opacity:.65}
+
+  /* 4 角勾选 */
+  .corner-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+  .corner-item{
+    display:flex;align-items:center;gap:10px;
+    padding:8px 12px;border-radius:var(--ant-border-radius);
+    border:1px solid var(--ant-color-border-secondary);
+    font-size:var(--ant-font-size-sm);
+    cursor:pointer;transition:all .15s;
+    background:var(--ant-color-bg-container);
+  }
+  .corner-item .ci-label{
+    flex:1;color:var(--ant-color-text-secondary);font-weight:500;
+  }
+  .corner-item input[type=checkbox]{
+    accent-color:var(--ant-color-primary);flex-shrink:0;
+    width:14px;height:14px;margin:0;
+  }
+  .corner-item input[type=number]{
+    width:62px;height:28px;
+    border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+    background:var(--ant-color-bg-container);color:var(--ant-color-text);
+    padding:0 8px;font-size:var(--ant-font-size-sm);
+  }
+  .corner-item input[type=number]:focus{
+    border-color:var(--ant-color-primary);outline:none;
+  }
+  .corner-item.on{
+    background:var(--ant-color-primary-bg);
+    border-color:var(--ant-color-primary-bg-hover);
+  }
+  .corner-item.on .ci-label{color:var(--ant-color-primary);font-weight:600}
+  .corner-item.off input[type=number]{
+    background:var(--ant-color-fill-secondary);color:var(--ant-color-text-quaternary);
+    cursor:not-allowed;border-color:var(--ant-color-border-secondary);
+  }
+
+  /* 添加颜色 dashed chip */
+  .btn-add-color{
+    border:1px dashed var(--ant-color-border);background:transparent;
+    color:var(--ant-color-text-tertiary);
+    height:32px;padding:0 14px;border-radius:var(--ant-border-radius);
+    font-size:var(--ant-font-size-sm);
+    display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+    transition:all .15s;
+  }
+  .btn-add-color:hover{
+    border-color:var(--ant-color-primary);color:var(--ant-color-primary);
+    background:var(--ant-color-primary-bg);
+  }
+  .btn-add-color .plus{font-size:16px;font-weight:500;line-height:1}
+
+  /* 行内控件组（距离参数等） */
+  .inline-fields{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .inline-fields .if-pair{display:flex;gap:6px;align-items:center}
+  .inline-fields .if-label{
+    font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary);
+  }
+  .inline-fields .if-input{
+    width:78px;height:30px;
+    border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+    padding:0 10px;font-size:var(--ant-font-size-sm);background:var(--ant-color-bg-container);
+  }
+  .inline-fields .if-input:focus{border-color:var(--ant-color-primary);outline:none}
+
+  /* 缩放区域：mode select + 子字段 */
+  .scale-mode-row{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+  .scale-mode-row .smr-lbl{
+    font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary);
+    flex-shrink:0;width:80px;
+  }
+  .scale-mode-row .smr-sel{
+    width:160px;height:32px;
+    border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+    padding:0 10px;font-size:var(--ant-font-size-sm);background:var(--ant-color-bg-container);
+    color:var(--ant-color-text);
+  }
+  .scale-mode-row .smr-sel:focus{border-color:var(--ant-color-primary);outline:none}
+  .scale-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 14px}
+  .scale-fields.col2{grid-template-columns:repeat(2,1fr)}
+  .scale-fields .sf{display:flex;flex-direction:column;gap:5px}
+  .scale-fields .sf-lbl{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)}
+  .scale-fields .sf-input{
+    height:32px;border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+    padding:0 10px;font-size:var(--ant-font-size-sm);background:var(--ant-color-bg-container);
+    color:var(--ant-color-text);
+  }
+  .scale-fields .sf-input:focus{border-color:var(--ant-color-primary);outline:none}
+
+  /* 颜色 row + 添加按钮同行 */
+  .color-row-wrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .color-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .color-row .color-chip{cursor:pointer;position:relative;width:30px;height:30px;
+    border-radius:var(--ant-border-radius);border:1px solid var(--ant-color-border-secondary);
+    transition:transform .15s,box-shadow .15s;
+  }
+  .color-row .color-chip:hover{transform:scale(1.08);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+  .color-row .color-chip .x{position:absolute;top:-8px;right:-8px;
+    width:18px;height:18px;background:var(--ant-color-error);color:#fff;
+    border-radius:50%;font-size:12px;line-height:18px;text-align:center;
+    display:none;font-weight:700;cursor:pointer;
+  }
+  .color-row .color-chip:hover .x{display:flex;align-items:center;justify-content:center}
+
+  /* 底部动作区 */
+  .gen-dialog .md-actions{
+    margin-top:18px;padding-top:14px;
+    border-top:1px dashed var(--ant-color-border-secondary);
+    display:flex;justify-content:flex-end;gap:10px;
+  }
+  .gen-dialog .md-actions .btn{
+    height:34px;padding:0 18px;font-weight:500;
+    border-radius:var(--ant-border-radius);
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .gen-dialog .md-actions .btn-primary{font-weight:600;padding:0 22px}
+  .gen-dialog .md-actions .btn-primary::before{
+    content:"▶";font-size:10px;line-height:1;display:inline-block;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title" id="hdrTitle">原子动作管理</span>
+    <span class="badge">Web UI</span>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn btn-primary" id="btnAdd">+ 新增动作</button>
+    <span class="hint">上传视频后用「生成序列」自动切帧；删除动作需二次确认。</span>
+  </div>
+
+  <div id="acList"></div>
+  <div class="empty" id="tEmpty" style="display:none">该宠物暂无原子动作</div>
+  <div class="pager" id="pagerBar" style="display:none"></div>
+</div>
+
+<!-- 新增/重命名弹层 -->
+<div class="md-mask" id="nameMask" style="display:none">
+  <div class="md-dialog">
+    <div class="md-title" id="nameTitle">新增动作</div>
+    <div class="form-item">
+      <div class="f-label" id="nameLbl">动作名</div>
+      <div class="f-main"><input type="text" id="nameInput" placeholder="英文或中文"></div>
+    </div>
+    <div class="f-hint" style="margin-left:112px" id="nameHint"></div>
+    <div class="md-actions">
+      <button class="btn btn-default" data-close="nameMask">取消</button>
+      <button class="btn btn-primary" id="btnNameOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 生成序列参数弹层 -->
+<div class="md-mask" id="genMask" style="display:none">
+  <div class="md-dialog wide gen-dialog">
+    <!-- 头部：主标题 + 动作 chip + 关闭 -->
+    <div class="gd-head">
+      <div class="gd-titles">
+        <div class="gd-title">生成动作序列参数</div>
+        <div class="gd-meta">
+          <span class="gd-meta-label">当前动作</span>
+          <span class="gd-meta-chip" id="genName">—</span>
+        </div>
+      </div>
+      <button class="gd-close" data-close="genMask" aria-label="关闭">×</button>
+    </div>
+
+    <!-- STEP 1: 去水印 -->
+    <div class="step-section" data-step="wm">
+      <div class="step-head">
+        <span class="step-num">1</span>
+        <span class="step-name">去水印</span>
+        <span class="step-path">→ pet_nowm.mp4（关闭则使用 pet.mp4）</span>
+        <span class="spacer"></span>
+        <label class="step-toggle">
+          <input type="checkbox" id="genEnableWm" checked>
+          <span>启用</span>
+        </label>
+      </div>
+      <div class="step-body">
+        <div class="corner-grid">
+          <label class="corner-item" id="wmTLWrap">
+            <input type="checkbox" id="wmTL">
+            <span class="ci-label">左上</span>
+            <input type="number" id="wmTLw" placeholder="宽" min="0">
+            <input type="number" id="wmTLh" placeholder="高" min="0">
+          </label>
+          <label class="corner-item" id="wmTRWrap">
+            <input type="checkbox" id="wmTR">
+            <span class="ci-label">右上</span>
+            <input type="number" id="wmTRw" placeholder="宽" min="0">
+            <input type="number" id="wmTRh" placeholder="高" min="0">
+          </label>
+          <label class="corner-item" id="wmBLWrap">
+            <input type="checkbox" id="wmBL">
+            <span class="ci-label">左下</span>
+            <input type="number" id="wmBLw" placeholder="宽" min="0">
+            <input type="number" id="wmBLh" placeholder="高" min="0">
+          </label>
+          <label class="corner-item" id="wmBRWrap">
+            <input type="checkbox" id="wmBR">
+            <span class="ci-label">右下</span>
+            <input type="number" id="wmBRw" placeholder="宽" min="0">
+            <input type="number" id="wmBRh" placeholder="高" min="0">
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: 切帧 -->
+    <div class="step-section" data-step="split">
+      <div class="step-head">
+        <span class="step-num">2</span>
+        <span class="step-name">拆分关键帧</span>
+        <span class="step-path">→ frames_input/</span>
+        <span class="spacer"></span>
+        <label class="step-toggle">
+          <input type="checkbox" id="genEnableSplit" checked>
+          <span>启用</span>
+        </label>
+      </div>
+      <div class="step-body">
+        <div class="inline-fields">
+          <div class="if-pair">
+            <span class="if-label">每秒帧数</span>
+            <input class="if-input" type="number" id="genFps" min="1" max="60">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3: 去背景色 -->
+    <div class="step-section" data-step="bg">
+      <div class="step-head">
+        <span class="step-num">3</span>
+        <span class="step-name">去背景色</span>
+        <span class="step-path">→ frames_output/</span>
+        <span class="spacer"></span>
+        <label class="step-toggle">
+          <input type="checkbox" id="genEnableBg" checked>
+          <span>启用</span>
+        </label>
+      </div>
+      <div class="step-body">
+        <div style="margin-bottom:14px">
+          <div class="if-label" style="margin-bottom:6px">背景色</div>
+          <div class="color-row-wrap">
+            <div class="color-row" id="colorRow"></div>
+            <button class="btn-add-color" id="btnAddColor" type="button">
+              <span class="plus">+</span>添加颜色
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="if-label" style="margin-bottom:6px">距离参数</div>
+          <div class="inline-fields">
+            <div class="if-pair">
+              <span class="if-label">硬距</span>
+              <input class="if-input" type="number" id="genHard" min="1">
+            </div>
+            <div class="if-pair">
+              <span class="if-label">羽距</span>
+              <input class="if-input" type="number" id="genFeather" min="1">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 4: 缩放 -->
+    <div class="step-section" data-step="scale">
+      <div class="step-head">
+        <span class="step-num">4</span>
+        <span class="step-name">缩放</span>
+        <span class="step-path">→ action/</span>
+        <span class="spacer"></span>
+        <label class="step-toggle">
+          <input type="checkbox" id="genEnableScale" checked>
+          <span>启用</span>
+        </label>
+      </div>
+      <div class="step-body">
+        <div class="scale-mode-row">
+          <span class="smr-lbl">缩放模式</span>
+          <select class="smr-sel" id="genMode">
+            <option value="canvas">canvas</option>
+            <option value="simple">simple</option>
+          </select>
+        </div>
+        <div class="scale-fields" id="genCanvasFields">
+          <div class="sf">
+            <span class="sf-lbl">canvas 宽</span>
+            <input class="sf-input" type="number" id="genCanvasW" min="1">
+          </div>
+          <div class="sf">
+            <span class="sf-lbl">canvas 高</span>
+            <input class="sf-input" type="number" id="genCanvasH" min="1">
+          </div>
+          <div class="sf">
+            <span class="sf-lbl">顶部边距</span>
+            <input class="sf-input" type="number" id="genTopMargin">
+          </div>
+        </div>
+        <div class="scale-fields col2" id="genSimpleFields" style="display:none">
+          <div class="sf">
+            <span class="sf-lbl">simple 宽</span>
+            <input class="sf-input" type="number" id="genSimpleW" min="1">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="md-actions">
+      <button class="btn btn-default" data-close="genMask">取消</button>
+      <button class="btn btn-primary" id="btnGenOk">开始生成</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行', true); }
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+var DATA = window.__PAGE_DATA__ || {};
+var GEN_TARGET = '';   /* 当前正在配置的生成序列动作名 */
+var COLORS = [];       /* 当前颜色列表：[{r,g,b}, ...] */
+var NAME_CB = null;    /* nameMask 确认回调 */
+
+/* 分页：每页条数 + 当前页码 */
+var PAGE_SIZE = 6;
+var PAGE_SIZES = [6, 9, 12];
+var currentPage = 1;
+
+/* ---------- 渲染动作列表（分页） ---------- */
+function renderList(){
+  var pets = DATA.actions || [];
+  var dn = DATA.display_name || DATA.pet_system || '';
+  document.getElementById('hdrTitle').textContent = '原子动作管理 - ' + dn;
+
+  var list = document.getElementById('acList');
+  var empty = document.getElementById('tEmpty');
+  var pager = document.getElementById('pagerBar');
+  list.innerHTML = '';
+  if (!pets.length){
+    empty.style.display = 'block';
+    pager.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+
+  /* 计算当前页（夹在 [1, totalPages]） */
+  var total = pets.length;
+  var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+  var start = (currentPage - 1) * PAGE_SIZE;
+  var pageItems = pets.slice(start, start + PAGE_SIZE);
+
+  pageItems.forEach(function(ac){
+    var cfg = ac.gen_config || {};
+    var wm = cfg.watermark || {};
+    var wmEnabled = Object.keys(wm).some(function(k){
+      return /^top_/.test(k) || /^bottom_/.test(k) ? wm[k] : false;
+    });
+    var colorsStr = cfg.colors || '';
+    var colorList = [];
+    if (colorsStr) colorsStr.split(';').forEach(function(s){
+      var p = s.split(',').map(function(x){return parseInt(x.trim(),10);});
+      if (p.length === 3 && p.every(function(v){return !isNaN(v) && v<=255;})) colorList.push(p);
+    });
+
+    var paramRows = '';
+    if (Object.keys(cfg).length > 0) {
+      var size = (cfg.mode === 'simple')
+        ? 'simple宽: ' + (cfg.simple_width || '-')
+        : 'canvas: ' + (cfg.canvas_width || '-') + 'x' + (cfg.canvas_height || '-');
+      paramRows =
+        '<div class="row"><span class="k">模式</span><span class="v">' + esc(cfg.mode || '-') + '</span></div>' +
+        '<div class="row"><span class="k">尺寸</span><span class="v">' + esc(size) + '</span></div>' +
+        '<div class="row"><span class="k">硬距/羽距</span><span class="v">' + esc(cfg.hard_distance || '-') + ' / ' + esc(cfg.feather_distance || '-') + '</span></div>' +
+        '<div class="row"><span class="k">fps</span><span class="v">' + esc(cfg.fps || '-') + '</span></div>' +
+        (cfg.top_margin != null && cfg.top_margin !== '' && cfg.top_margin !== '0'
+         ? '<div class="row"><span class="k">顶部边距</span><span class="v">' + esc(cfg.top_margin) + '</span></div>' : '') +
+        '<div class="row"><span class="k">去水印</span><span class="v">' + (cfg.enable_watermark ? '✓ ' + (wmEnabled ? '（已启用四角）' : '') : '—') + '</span></div>' +
+        '<div class="row"><span class="k">去背景</span><span class="v">' + (cfg.enable_bg_remove === false ? '—' : '✓') + '</span></div>' +
+        '<div class="row row-full"><span class="k">背景色</span><span class="v">' +
+          (colorList.length === 0
+            ? '<span class="muted">未配置</span>'
+            : '<span class="colors">' + colorList.map(function(c){
+                return '<span class="color-chip" style="background:rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')" title="rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')"></span>';
+              }).join('') + '<span style="margin-left:6px;color:var(--ant-color-text-tertiary);font-size:11px">' + colorList.length + ' 个</span></span>') +
+        '</span></div>';
+    } else {
+      paramRows = '<div class="row"><span class="v muted">未配置生成参数</span></div>';
+    }
+
+    var meta = [];
+    if (ac.has_video) meta.push('视频 ' + (ac.video_size_kb || 0) + ' KB');
+    meta.push('帧 ' + (ac.frame_count || 0));
+    var metaStr = meta.join(' · ');
+
+    var card = document.createElement('div');
+    card.className = 'ac-card';
+    card.innerHTML =
+      '<div class="ac-head">' +
+        '<span class="ac-name">' + esc(ac.name) + '</span>' +
+        '<span class="ac-meta">' + esc(metaStr) + '</span>' +
+        '<span class="sp"></span>' +
+        '<div class="btn-group">' +
+          '<button class="btn btn-line btn-sm" data-act="rename" data-name="' + esc(ac.name) + '">重命名</button>' +
+          '<button class="btn btn-line btn-sm" data-act="upload" data-name="' + esc(ac.name) + '" ' + (ac.has_video ? '' : '') + '>上传视频</button>' +
+          '<button class="btn btn-line btn-sm" data-act="generate" data-name="' + esc(ac.name) + '" ' + (ac.has_video ? '' : 'disabled') + '>生成序列</button>' +
+          '<button class="btn btn-line btn-sm" data-act="openfolder" data-name="' + esc(ac.name) + '">打开文件夹</button>' +
+          '<button class="btn btn-line btn-sm btn-danger" data-act="delete" data-name="' + esc(ac.name) + '">删除</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ac-body">' +
+        '<div class="ac-thumb">' +
+          '<div class="lbl">视频缩略图</div>' +
+          '<div class="frame">' + (ac.thumb ? '<img src="' + ac.thumb + '" alt="">' : '—') + '</div>' +
+          '<button class="btn btn-line btn-sm" data-act="playvideo" data-name="' + esc(ac.name) + '" ' + (ac.has_video ? '' : 'disabled') + '>播放视频</button>' +
+        '</div>' +
+        '<div class="ac-thumb">' +
+          '<div class="lbl">首帧</div>' +
+          '<div class="frame">' + (ac.first_frame ? '<img src="' + ac.first_frame + '" alt="">' : '—') + '</div>' +
+          '<button class="btn btn-line btn-sm" data-act="previewframe" data-name="' + esc(ac.name) + '" data-which="first" ' + (ac.first_frame ? '' : 'disabled') + '>查看</button>' +
+        '</div>' +
+        '<div class="ac-thumb">' +
+          '<div class="lbl">尾帧</div>' +
+          '<div class="frame">' + (ac.last_frame ? '<img src="' + ac.last_frame + '" alt="">' : '—') + '</div>' +
+          '<button class="btn btn-line btn-sm" data-act="previewframe" data-name="' + esc(ac.name) + '" data-which="last" ' + (ac.last_frame ? '' : 'disabled') + '>查看</button>' +
+        '</div>' +
+        '<div class="ac-info">' + paramRows + '</div>' +
+      '</div>';
+    list.appendChild(card);
+  });
+
+  renderPager(total, totalPages);
+}
+
+/* ---------- 分页条 ---------- */
+function buildPageTokens(p, totalPages){
+  /* Ant 风页码：1 … (p-1) p (p+1) … totalPages；
+     头 4 页内：不省略左侧；末 4 页：不省略右侧；中间：双侧省略 */
+  var tokens = [];
+  if (totalPages <= 7){
+    for (var i = 1; i <= totalPages; i++) tokens.push({type:'num', page:i, label:String(i)});
+    return tokens;
+  }
+  tokens.push({type:'num', page:1, label:'1'});
+  var leftDots = p > 4;
+  var rightDots = p < totalPages - 3;
+  var s, e;
+  if (p <= 4){
+    s = 2; e = Math.min(5, totalPages - 1);
+  } else if (p >= totalPages - 3){
+    s = Math.max(totalPages - 4, 2); e = totalPages - 1;
+  } else {
+    s = p - 1; e = p + 1;
+  }
+  if (leftDots) tokens.push({type:'dots'});
+  for (var i = s; i <= e; i++) tokens.push({type:'num', page:i, label:String(i)});
+  if (rightDots) tokens.push({type:'dots'});
+  tokens.push({type:'num', page:totalPages, label:String(totalPages)});
+  return tokens;
+}
+function renderPager(total, totalPages){
+  var pager = document.getElementById('pagerBar');
+  if (totalPages <= 1){
+    pager.style.display = 'none';
+    pager.innerHTML = '';
+    return;
+  }
+  pager.style.display = 'flex';
+  var p = currentPage;
+  var tokens = buildPageTokens(p, totalPages);
+  var html = '<button class="pg-btn" data-pg="prev" ' + (p <= 1 ? 'disabled' : '') + ' title="上一页">‹</button>';
+  tokens.forEach(function(t){
+    if (t.type === 'dots'){
+      html += '<span class="pg-btn dots">⋯</span>';
+    } else {
+      html += '<button class="pg-btn' + (t.page === p ? ' active' : '') +
+              '" data-pg="num" data-page="' + t.page + '">' + t.label + '</button>';
+    }
+  });
+  html += '<button class="pg-btn" data-pg="next" ' + (p >= totalPages ? 'disabled' : '') + ' title="下一页">›</button>';
+  html += '<span class="pg-info">共 ' + total + ' 条 · 第 ' + p + ' / ' + totalPages + ' 页</span>';
+  html += '<span class="pg-jump">跳至 <input id="pgJump" type="number" min="1" max="' + totalPages + '" value="' + p + '"> 页</span>';
+  html += '<span class="pg-sizes">每页 ' +
+    PAGE_SIZES.map(function(n){
+      return '<button class="pg-btn' + (n === PAGE_SIZE ? ' active' : '') +
+             '" data-pg="size" data-size="' + n + '">' + n + '</button>';
+    }).join('') + '</span>';
+  html += '<button class="pg-btn" data-pg="first" ' + (p <= 1 ? 'disabled' : '') + ' title="首页">«</button>';
+  html += '<button class="pg-btn" data-pg="last" ' + (p >= totalPages ? 'disabled' : '') + ' title="末页">»</button>';
+  pager.innerHTML = html;
+}
+function pagerClick(e){
+  var btn = e.target.closest ? e.target.closest('[data-pg]') : null;
+  if (!btn) return;
+  var kind = btn.getAttribute('data-pg');
+  var total = (DATA.actions || []).length;
+  var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (kind === 'prev')      currentPage = Math.max(1, currentPage - 1);
+  else if (kind === 'next') currentPage = Math.min(totalPages, currentPage + 1);
+  else if (kind === 'num')  currentPage = parseInt(btn.getAttribute('data-page'), 10) || 1;
+  else if (kind === 'first') currentPage = 1;
+  else if (kind === 'last') currentPage = totalPages;
+  else if (kind === 'size') {
+    var n = parseInt(btn.getAttribute('data-size'), 10);
+    if (n && n !== PAGE_SIZE){ PAGE_SIZE = n; currentPage = 1; }
+  } else return;
+  renderList();
+  /* 翻页后滚到列表顶（容器上方留 12px 余量） */
+  var acList = document.getElementById('acList');
+  if (acList) window.scrollTo({top: acList.getBoundingClientRect().top + window.pageYOffset - 12, behavior:'smooth'});
+}
+document.getElementById('pagerBar').addEventListener('click', pagerClick);
+/* 跳页输入：回车确认 */
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'pgJump'){
+    var v = parseInt(document.activeElement.value, 10);
+    var total = (DATA.actions || []).length;
+    var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (!isNaN(v) && v >= 1 && v <= totalPages){
+      currentPage = v;
+      renderList();
+      var acList = document.getElementById('acList');
+      if (acList) window.scrollTo({top: acList.getBoundingClientRect().top + window.pageYOffset - 12, behavior:'smooth'});
+    } else {
+      showToast('请输入 1~' + totalPages + ' 的页码', true);
+    }
+  }
+});
+
+/* ---------- 弹层：新增/重命名 ---------- */
+function openNameMask(opts){
+  opts = opts || {};
+  document.getElementById('nameTitle').textContent = opts.title || '新增动作';
+  document.getElementById('nameLbl').textContent = opts.label || '动作名';
+  var inp = document.getElementById('nameInput');
+  inp.value = opts.value || '';
+  document.getElementById('nameHint').textContent = opts.hint || '';
+  NAME_CB = opts.onOk || null;
+  document.getElementById('nameMask').style.display = 'flex';
+  setTimeout(function(){ inp.focus(); inp.select(); }, 0);
+}
+function closeNameMask(){ document.getElementById('nameMask').style.display = 'none'; NAME_CB = null; }
+
+/* ---------- 弹层：生成序列 ---------- */
+function openGenMask(name, cfg){
+  GEN_TARGET = name;
+  COLORS = [];
+  document.getElementById('genName').textContent = name;
+  cfg = cfg || {};
+  var wm = cfg.watermark || {};
+
+  document.getElementById('genEnableWm').checked = !!cfg.enable_watermark;
+  document.getElementById('wmTL').checked = !!wm.top_left;
+  document.getElementById('wmTR').checked = !!wm.top_right;
+  document.getElementById('wmBL').checked = !!wm.bottom_left;
+  document.getElementById('wmBR').checked = !!wm.bottom_right;
+  document.getElementById('wmTLw').value = wm.tl_width || '0';
+  document.getElementById('wmTLh').value = wm.tl_height || '0';
+  document.getElementById('wmTRw').value = wm.tr_width || '0';
+  document.getElementById('wmTRh').value = wm.tr_height || '0';
+  document.getElementById('wmBLw').value = wm.bl_width || '0';
+  document.getElementById('wmBLh').value = wm.bl_height || '0';
+  document.getElementById('wmBRw').value = wm.br_width || '0';
+  document.getElementById('wmBRh').value = wm.br_height || '0';
+
+  document.getElementById('genEnableSplit').checked = cfg.enable_split !== false;
+  document.getElementById('genFps').value = cfg.fps || '12';
+
+  document.getElementById('genEnableBg').checked = cfg.enable_bg_remove !== false;
+  document.getElementById('genHard').value = cfg.hard_distance || '30';
+  document.getElementById('genFeather').value = cfg.feather_distance || '50';
+  if (cfg.colors) {
+    cfg.colors.split(';').forEach(function(s){
+      var p = s.split(',').map(function(x){return parseInt(x.trim(),10);});
+      if (p.length === 3 && p.every(function(v){return !isNaN(v) && v<=255;})) COLORS.push(p);
+    });
+  }
+  if (COLORS.length === 0) COLORS.push([80,125,73]);
+  renderColors();
+
+  document.getElementById('genEnableScale').checked = cfg.enable_scale !== false;
+  document.getElementById('genMode').value = cfg.mode || 'canvas';
+  document.getElementById('genCanvasW').value = cfg.canvas_width || '150';
+  document.getElementById('genCanvasH').value = cfg.canvas_height || '200';
+  document.getElementById('genTopMargin').value = cfg.top_margin || '0';
+  document.getElementById('genSimpleW').value = cfg.simple_width || '1500';
+  syncGenMode();
+
+  /* 同步 4 角 on/off 视觉态 + 总开关 section is-off 视觉态 */
+  [['wmTLWrap','wmTL'], ['wmTRWrap','wmTR'], ['wmBLWrap','wmBL'], ['wmBRWrap','wmBR']].forEach(function(p){
+    syncCorner(p[0], p[1]);
+  });
+  [['wm','genEnableWm'], ['split','genEnableSplit'], ['bg','genEnableBg'], ['scale','genEnableScale']].forEach(function(p){
+    syncSection(p[0], p[1]);
+  });
+
+  document.getElementById('genMask').style.display = 'flex';
+}
+function closeGenMask(){ document.getElementById('genMask').style.display = 'none'; GEN_TARGET = ''; }
+
+/* 4 角勾选视觉态：勾选 on + 反差背景；数字输入联动灰态 */
+function syncCorner(wrapId, cbId){
+  var wrap = document.getElementById(wrapId);
+  var cb = document.getElementById(cbId);
+  if (!wrap || !cb) return;
+  var nums = wrap.querySelectorAll('input[type=number]');
+  if (cb.checked){
+    wrap.classList.add('on'); wrap.classList.remove('off');
+    nums.forEach(function(n){ n.disabled = false; });
+  } else {
+    wrap.classList.add('off'); wrap.classList.remove('on');
+    nums.forEach(function(n){ n.disabled = true; });
+  }
+}
+/* 总开关 section 视觉态：关闭时 section 视觉灰化 + body 隐藏 */
+function syncSection(name, cbId){
+  var sec = document.querySelector('.step-section[data-step="' + name + '"]');
+  var cb = document.getElementById(cbId);
+  if (!sec || !cb) return;
+  if (cb.checked) sec.classList.remove('is-off');
+  else sec.classList.add('is-off');
+}
+function syncGenMode(){
+  var m = document.getElementById('genMode').value;
+  document.getElementById('genCanvasFields').style.display = (m === 'canvas') ? '' : 'none';
+  document.getElementById('genSimpleFields').style.display = (m === 'simple') ? '' : 'none';
+}
+function renderColors(){
+  var row = document.getElementById('colorRow');
+  row.innerHTML = COLORS.map(function(c, i){
+    return '<span class="color-chip" style="background:rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')" title="rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')">' +
+           '<span class="x" data-i="' + i + '">×</span></span>';
+  }).join('');
+  Array.prototype.forEach.call(row.querySelectorAll('.x'), function(x){
+    x.addEventListener('click', function(e){
+      e.stopPropagation();
+      var i = parseInt(x.getAttribute('data-i'), 10);
+      COLORS.splice(i, 1);
+      renderColors();
+    });
+  });
+}
+function addRandomColor(){
+  /* 添加一个随机 RGB 色（用户可在前端用 color picker 替换；此处简化）*/
+  var r = Math.floor(Math.random()*256), g = Math.floor(Math.random()*256), b = Math.floor(Math.random()*256);
+  COLORS.push([r,g,b]);
+  renderColors();
+}
+function collectGenParams(){
+  function n(id){ var v = parseInt(document.getElementById(id).value, 10); return isNaN(v) ? 0 : v; }
+  return {
+    enable_watermark: document.getElementById('genEnableWm').checked,
+    watermark: {
+      top_left: document.getElementById('wmTL').checked,
+      top_right: document.getElementById('wmTR').checked,
+      bottom_left: document.getElementById('wmBL').checked,
+      bottom_right: document.getElementById('wmBR').checked,
+      tl_width: n('wmTLw'), tl_height: n('wmTLh'),
+      tr_width: n('wmTRw'), tr_height: n('wmTRh'),
+      bl_width: n('wmBLw'), bl_height: n('wmBLh'),
+      br_width: n('wmBRw'), br_height: n('wmBRh'),
+    },
+    enable_split: document.getElementById('genEnableSplit').checked,
+    fps: document.getElementById('genFps').value || '12',
+    enable_bg_remove: document.getElementById('genEnableBg').checked,
+    colors: COLORS.map(function(c){return c.join(',');}).join('; '),
+    mode: document.getElementById('genMode').value,
+    simple_w: document.getElementById('genSimpleW').value || '1500',
+    canvas_w: document.getElementById('genCanvasW').value || '150',
+    canvas_h: document.getElementById('genCanvasH').value || '200',
+    top_margin: document.getElementById('genTopMargin').value || '0',
+    hard_dist: document.getElementById('genHard').value || '30',
+    feather_dist: document.getElementById('genFeather').value || '50',
+    enable_scale: document.getElementById('genEnableScale').checked,
+  };
+}
+
+/* ---------- 卡片动作委托 ---------- */
+document.getElementById('acList').addEventListener('click', function(e){
+  var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
+  if (!btn || btn.disabled) return;
+  var act = btn.getAttribute('data-act');
+  var name = btn.getAttribute('data-name') || '';
+  if (act === 'rename'){
+    openNameMask({
+      title: '重命名动作', label: '新名称', value: name,
+      hint: '仅修改目录名，不影响已有素材',
+      onOk: function(n){
+        bridge({action:'rename', old:name, new:n});
+        closeNameMask();
+      }
+    });
+  } else if (act === 'upload'){
+    bridge({action:'upload_video', name:name});
+  } else if (act === 'generate'){
+    var ac = (DATA.actions || []).filter(function(x){return x.name === name;})[0] || {};
+    openGenMask(name, ac.gen_config || {});
+  } else if (act === 'openfolder'){
+    bridge({action:'open_folder', name:name});
+  } else if (act === 'playvideo'){
+    bridge({action:'play_video', name:name});
+  } else if (act === 'previewframe'){
+    bridge({action:'preview_frame', name:name, which:btn.getAttribute('data-which') || 'first'});
+  } else if (act === 'delete'){
+    showConfirm({
+      title: '删除动作 "' + name + '"?',
+      message: '此操作会删除该动作文件夹及其所有内容（视频、帧、参数）。',
+      okText: '删除', danger: true,
+      onOk: function(){
+        bridge({action:'delete', name:name});
+      }
+    });
+  }
+});
+
+/* ---------- 顶部按钮 + 弹层事件 ---------- */
+document.getElementById('btnAdd').addEventListener('click', function(){
+  openNameMask({
+    title: '新增动作', label: '动作名', value: '',
+    hint: '英文或中文；只创建目录，素材后补',
+    onOk: function(n){
+      bridge({action:'add', name:n});
+      closeNameMask();
+    }
+  });
+});
+document.getElementById('btnNameOk').addEventListener('click', function(){
+  var v = (document.getElementById('nameInput').value || '').trim();
+  if (!v){ showToast('名称不能为空', true); return; }
+  if (NAME_CB) NAME_CB(v);
+});
+document.querySelectorAll('[data-close]').forEach(function(b){
+  b.addEventListener('click', function(){ var id = b.getAttribute('data-close'); document.getElementById(id).style.display = 'none'; });
+});
+
+/* 生成序列弹层 */
+document.getElementById('genMode').addEventListener('change', syncGenMode);
+document.getElementById('btnAddColor').addEventListener('click', addRandomColor);
+document.getElementById('btnGenOk').addEventListener('click', function(){
+  if (!GEN_TARGET){ showToast('未指定动作', true); return; }
+  var params = collectGenParams();
+  bridge({action:'generate', name:GEN_TARGET, params:params});
+  closeGenMask();
+});
+
+/* 4 角勾选 + 4 个总开关联动 */
+[['wmTLWrap','wmTL'], ['wmTRWrap','wmTR'], ['wmBLWrap','wmBL'], ['wmBRWrap','wmBR']].forEach(function(p){
+  var cb = document.getElementById(p[1]);
+  if (cb) cb.addEventListener('change', function(){ syncCorner(p[0], p[1]); });
+});
+[['wm','genEnableWm'], ['split','genEnableSplit'], ['bg','genEnableBg'], ['scale','genEnableScale']].forEach(function(p){
+  var cb = document.getElementById(p[1]);
+  if (cb) cb.addEventListener('change', function(){ syncSection(p[0], p[1]); });
+});
+
+/* 弹层点遮罩关闭 */
+document.querySelectorAll('.md-mask').forEach(function(mask){
+  mask.addEventListener('click', function(e){
+    if (e.target === mask) mask.style.display = 'none';
+  });
+});
+
+/* ---------- 接收推数据 ---------- */
+window.applyData = function(obj){
+  DATA = obj || DATA;
+  renderList();
+};
+
+/* Esc 关闭所有弹层 */
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape'){
+    ['nameMask','genMask'].forEach(function(id){ document.getElementById(id).style.display = 'none'; });
+  }
+});
+
+renderList();
+</script>
+</body>
+</html>

@@ -60,7 +60,10 @@ class SmartSkill:
             elif "openai" in api_url.lower():
                 model_id = "gpt-3.5-turbo"
 
-        max_tokens = 400  # 增大以容纳复杂 JSON
+        # token 上限读取模型配置（max_reply_tokens），缺省 400 仅作建议值，避免硬编码绕过配置
+        gen_max_tokens = int(active_model.get("max_reply_tokens") or 400)
+        if gen_max_tokens <= 0:
+            gen_max_tokens = 400
         try:
             resp = requests.post(
                 api_url,
@@ -68,7 +71,7 @@ class SmartSkill:
                 json={
                     "model": model_id,
                     "messages": messages,
-                    "max_tokens": max_tokens,
+                    "max_tokens": gen_max_tokens,
                     "temperature": 0.1,
                     "stream": False
                 },

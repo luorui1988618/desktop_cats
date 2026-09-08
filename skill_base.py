@@ -22,7 +22,8 @@ class BaseSkill:
         """检查用户输入是否以触发词开头"""
         return user_text.startswith(self.trigger) if self.trigger else False
 
-    def execute(self, user_text: str, chat_window) -> tuple:
+    def execute(self, user_text: str, chat_window, images=None) -> tuple:
+        """执行技能。images 为可选多模态图片列表（仅记账等视觉技能使用）。"""
         raise NotImplementedError
 
     def get_edit_view(self, parent_window):

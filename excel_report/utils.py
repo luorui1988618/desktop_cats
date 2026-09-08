@@ -42,13 +42,13 @@ def validate_value(value, rule):
         try:
             if float(value) <= float(rule_value):
                 return False, message
-        except:
+        except (TypeError, ValueError):
             return False, f'无法比较：{value}'
     elif rule_type == 'lt':
         try:
             if float(value) >= float(rule_value):
                 return False, message
-        except:
+        except (TypeError, ValueError):
             return False, f'无法比较：{value}'
     elif rule_type == 'regex':
         if not re.match(rule_value, str(value)):

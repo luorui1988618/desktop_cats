@@ -37,7 +37,11 @@ class AssetConfigWindow(AppKit.NSWindow):
         # ----- 顶部栏 -----
         top_bar = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 800, 65))  # 高度增加一点
         top_bar.setWantsLayer_(True)
-        top_bar.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.95, 1.0).CGColor())
+        _top_bar_bg = AppKit.NSColor.colorWithWhite_alpha_(0.95, 1.0)
+        if not hasattr(self, '_retained_nscolors'):
+            self._retained_nscolors = []
+        self._retained_nscolors.append(_top_bar_bg)
+        top_bar.layer().setBackgroundColor_(_top_bar_bg.CGColor())
 
         name_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(10, 38, 250, 20))
         name_label.setStringValue_(f"资产名称：{self.asset.get('name', '')}")

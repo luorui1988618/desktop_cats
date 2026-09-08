@@ -101,8 +101,8 @@ class PPTConfigWindow(AppKit.NSWindow):
                     if "layouts" not in self.template:
                         self.template["layouts"] = []
                     return
-                except:
-                    pass
+                except Exception as e:
+                    print(f"[WARN] PPT 模板独立配置加载失败，已回退基础配置: {e}")
         # 如果独立配置不存在，从 basic 创建
         self.template = dict(self.template_basic)
         if "layouts" not in self.template:
@@ -499,7 +499,11 @@ class PPTConfigWindow(AppKit.NSWindow):
                 placeholders = layout.get("placeholders", [])
                 ph_type = placeholders[0].get("type", "") if placeholders else ""
                 view.setWantsLayer_(True)
-                view.layer().setBackgroundColor_(_color_for_placeholder(ph_type).CGColor())
+                _ph_color = _color_for_placeholder(ph_type)
+                if not hasattr(self, '_retained_nscolors'):
+                    self._retained_nscolors = []
+                self._retained_nscolors.append(_ph_color)
+                view.layer().setBackgroundColor_(_ph_color.CGColor())
                 return view
             else:
                 cell_view = AppKit.NSTableCellView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, col.width(), 30))

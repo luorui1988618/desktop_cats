@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>管理宠物</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .container{max-width:980px}
+  .toolbar{display:flex;align-items:center;gap:10px;margin:2px 4px 14px}
+  .toolbar .hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+  .pet-card{display:flex;gap:16px;background:var(--ant-color-bg-container);
+    border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+    box-shadow:var(--ant-box-shadow-card);padding:16px;margin-bottom:12px;}
+  .pet-photo{width:92px;height:92px;border-radius:var(--ant-border-radius-lg);flex-shrink:0;
+    background:var(--ant-color-fill);display:flex;align-items:center;justify-content:center;
+    overflow:hidden;border:1px solid var(--ant-color-border-secondary)}
+  .pet-photo img{width:100%;height:100%;object-fit:cover}
+  .pet-photo .ph-fallback{font-size:30px;color:var(--ant-color-text-quaternary);font-weight:600}
+  .pet-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .pet-name-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pet-name{font-size:var(--ant-font-size-lg);font-weight:600}
+  .sys-name{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);
+    font-family:"SF Mono",Menlo,Consolas,monospace}
+  .st-chip{display:inline-block;padding:0 10px;border-radius:10px;font-size:var(--ant-font-size-xs);
+    line-height:20px}
+  .st-active{background:#f6ffed;color:var(--ant-color-success);border:1px solid #b7eb8f}
+  .st-inactive{background:var(--ant-color-fill);color:var(--ant-color-text-secondary);
+    border:1px solid var(--ant-color-border)}
+  .pet-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .btn-danger{color:var(--ant-color-error);border-color:var(--ant-color-border)}
+  .btn-danger:hover{background:#fff1f0;border-color:var(--ant-color-error)}
+  .empty{padding:48px 0;text-align:center;color:var(--ant-color-text-tertiary)}
+
+  /* 通用弹层（新增/改名/人设） */
+  .md-mask{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.4);
+    display:flex;align-items:center;justify-content:center}
+  .md-dialog{width:min(460px,92vw);background:var(--ant-color-bg-container);
+    border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+    box-shadow:var(--ant-box-shadow-card);padding:18px 20px 14px}
+  .md-title{font-size:var(--ant-font-size);font-weight:600;margin-bottom:12px}
+  .md-dialog .form-item{margin-bottom:12px}
+  .md-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+  .md-actions .btn{margin-left:0}
+  .wide .md-dialog{width:min(680px,94vw)}
+  textarea#pText{min-height:300px;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
+
+  /* 宠物记忆弹层 */
+  #memMask .md-dialog{width:min(820px,96vw)}
+  #memMask .sub{font-weight:400;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm)}
+  .mem-hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);
+    line-height:1.6;margin-bottom:8px}
+  .mem-empty{color:var(--ant-color-text-quaternary);font-size:var(--ant-font-size-sm);
+    padding:10px 0 4px;text-align:center}
+  .mem-box{border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius);padding:8px;
+    max-height:44vh;overflow:auto;margin-bottom:8px;
+    background:var(--ant-color-fill-quaternary)}
+  .mem-row{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+  .mem-row select{flex-shrink:0}
+  .mem-row .mem-text{flex:1;min-width:0}
+  .mem-row .mem-del{flex-shrink:0}
+  .mem-meta{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);
+    margin-top:8px;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title">管理宠物</span>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn btn-primary" id="btnAdd">+ 新增宠物</button>
+    <span class="hint">巡游中的宠物修改后即时生效；删除操作需二次确认。</span>
+  </div>
+
+  <div id="petList"></div>
+  <div class="empty" id="tEmpty" style="display:none">暂无宠物，点击「新增宠物」创建</div>
+</div>
+
+<!-- 新增宠物弹层 -->
+<div class="md-mask" id="addMask" style="display:none">
+  <div class="md-dialog">
+    <div class="md-title">新增宠物</div>
+    <div class="form-item">
+      <div class="f-label">展示名称</div>
+      <div class="f-main"><input type="text" id="addDisplay" placeholder="显示在名牌上的名字"></div>
+    </div>
+    <div class="form-item">
+      <div class="f-label">系统名称</div>
+      <div class="f-main"><input type="text" id="addSystem" placeholder="英文，如 mycat"></div>
+    </div>
+    <div class="f-hint" style="margin:0 0 4px 100px">系统名称对应 assets 下文件夹名，创建后不可修改；系统名称已存在会拒绝创建。</div>
+    <div class="md-actions">
+      <button class="btn btn-default" data-close="addMask">取消</button>
+      <button class="btn btn-primary" id="btnAddOk">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 改名称弹层 -->
+<div class="md-mask" id="renMask" style="display:none">
+  <div class="md-dialog">
+    <div class="md-title">修改展示名称</div>
+    <div class="f-hint" style="margin-bottom:10px">系统名称不可修改。</div>
+    <div class="form-item">
+      <div class="f-label">新名称</div>
+      <div class="f-main"><input type="text" id="renInput"></div>
+    </div>
+    <div class="md-actions">
+      <button class="btn btn-default" data-close="renMask">取消</button>
+      <button class="btn btn-primary" id="btnRenOk">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 人设弹层 -->
+<div class="md-mask wide" id="perMask" style="display:none">
+  <div class="md-dialog">
+    <div class="md-title">编辑人设 <span id="perSys" style="font-weight:400;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm)"></span></div>
+    <div class="form-item">
+      <div class="f-label" style="padding-top:8px">人设内容</div>
+      <div class="f-main"><textarea id="pText" placeholder="宠物的人设描述，将作为 AI 对话的背景设定"></textarea></div>
+    </div>
+    <div class="f-hint" style="margin:0 0 4px 100px">保存后写入 assets/&lt;系统名称&gt;/persona.txt</div>
+    <div class="md-actions">
+      <button class="btn btn-default" data-close="perMask">取消</button>
+      <button class="btn btn-primary" id="btnPerOk">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- 宠物记忆弹层（L3-A 画像，per-pet memory.json） -->
+<div class="md-mask" id="memMask" style="display:none">
+  <div class="md-dialog">
+    <div class="md-title">宠物记忆 <span class="sub" id="memSys"></span></div>
+    <div class="form-item">
+      <div class="f-label" style="padding-top:6px">画像条目</div>
+      <div class="f-main">
+        <div class="mem-hint">宠物对主人的长期了解（偏好 / 忌讳 / 习惯 / 承诺 / 事实）。来自对话蒸馏的候选项标为「待审」，由你审定；直接新增默认「已确认」。来源与日期自动记录，删除需二次确认。</div>
+        <div class="mem-box" id="memBox">
+          <div class="mem-empty" id="memEmpty" style="display:none">暂无画像条目，点下方「新增条目」开始记录</div>
+        </div>
+        <button type="button" class="btn btn-line btn-sm" id="btnMemAdd">+ 新增条目</button>
+        <div class="mem-meta" id="memMeta"></div>
+      </div>
+    </div>
+    <div class="f-hint" style="margin:0 0 4px 100px">人格 / 语气设定请到「人设」编辑（assets/&lt;系统名称&gt;/persona.txt）。</div>
+    <div class="md-actions">
+      <button class="btn btn-line btn-sm" id="btnMemCopy" title="把已确认画像按类型整理成 Markdown 概览，复制到系统剪贴板（人读归档用；存储本体不变）">复制概览 (.md)</button>
+      <button class="btn btn-default" data-close="memMask">取消</button>
+      <button class="btn btn-primary" id="btnMemOk">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行', true); }
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showMask(id){ document.getElementById(id).style.display = 'flex'; }
+function hideMask(id){ document.getElementById(id).style.display = 'none'; }
+
+var DATA = window.__PAGE_DATA__ || {};
+var PETS = [];   /* 当前宠物列表，供弹层取名等使用 */
+
+/* ---------- 宠物卡片渲染 ---------- */
+var REN_IDX = -1, PER_IDX = -1;
+function renderPets(p){
+  p = p || {};
+  var pets = p.pets || [];
+  PETS = pets;
+  var box = document.getElementById('petList');
+  var empty = document.getElementById('tEmpty');
+  box.innerHTML = '';
+  if (!pets.length){ empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  pets.forEach(function(pet, i){
+    var st = pet.status === 'active';
+    var chip = st ? '<span class="st-chip st-active">巡游中</span>'
+                  : '<span class="st-chip st-inactive">在家中</span>';
+    var photo = pet.photo
+      ? '<img src="' + pet.photo + '" alt="">'
+      : '<span class="ph-fallback">' + esc((pet.display_name || '?').charAt(0)) + '</span>';
+    var card = document.createElement('div');
+    card.className = 'pet-card';
+    var acts =
+      '<button class="btn btn-sm ' + (st ? 'btn-default' : 'btn-primary') + '" data-act="toggle" data-i="' + i + '">' +
+        (st ? '回家' : '去巡游') + '</button>' +
+      '<button class="btn btn-line btn-sm" data-act="rename" data-i="' + i + '">改名称</button>' +
+      '<button class="btn btn-line btn-sm" data-act="persona" data-i="' + i + '">人设</button>' +
+      '<button class="btn btn-line btn-sm" data-act="memory" data-i="' + i + '">记忆</button>' +
+      '<button class="btn btn-line btn-sm" data-act="image" data-i="' + i + '">编辑图片</button>' +
+      '<button class="btn btn-line btn-sm" data-act="action_list" data-i="' + i + '">原子动作</button>' +
+      '<button class="btn btn-line btn-sm" data-act="sequence" data-i="' + i + '">动作序列</button>' +
+      '<button class="btn btn-line btn-sm btn-danger" data-act="delete" data-i="' + i + '">删除</button>';
+    card.innerHTML =
+      '<div class="pet-photo">' + photo + '</div>' +
+      '<div class="pet-info">' +
+        '<div class="pet-name-row"><span class="pet-name">' + esc(pet.display_name) + '</span>' +
+          '<span class="sys-name">' + esc(pet.system_name) + '</span>' + chip + '</div>' +
+        '<div class="pet-actions">' + acts + '</div>' +
+      '</div>';
+    box.appendChild(card);
+  });
+}
+
+/* ---------- 弹层开关 ---------- */
+function openAdd(){
+  document.getElementById('addDisplay').value = '';
+  document.getElementById('addSystem').value = '';
+  showMask('addMask');
+}
+function openRename(idx, name){
+  REN_IDX = idx;
+  document.getElementById('renInput').value = name || '';
+  showMask('renMask');
+  document.getElementById('renInput').focus();
+}
+function openPersona(idx, sys, text){
+  PER_IDX = idx;
+  document.getElementById('perSys').textContent = sys || '';
+  document.getElementById('pText').value = text || '';
+  showMask('perMask');
+}
+
+/* ---------- 宠物记忆弹层 ---------- */
+var MEM_IDX = -1, MEM_SYS = '';
+var MEM_TYPES = {};   /* {key: 中文label}，打开时下发 */
+var MEM_STATUSES = {};
+function optHtml(map, cur){
+  var h = '';
+  for (var k in map){
+    h += '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + map[k] + '</option>';
+  }
+  return h;
+}
+function memRow(item){
+  item = item || {};
+  var row = document.createElement('div');
+  row.className = 'mem-row';
+  row.dataset.id = item.id || '';
+  row.innerHTML =
+    '<select class="mem-type">' + optHtml(MEM_TYPES, item.type || 'fact') + '</select>' +
+    '<select class="mem-status">' + optHtml(MEM_STATUSES, item.status || 'confirmed') + '</select>' +
+    '<input type="text" class="mem-text" maxlength="500" placeholder="如：喜欢简洁的回答" value="' + esc(item.text || '') + '">' +
+    '<button type="button" class="btn btn-line btn-sm mem-del">删除</button>';
+  row.querySelector('.mem-del').addEventListener('click', function(){
+    var r = this.closest('.mem-row');
+    var txt = (r.querySelector('.mem-text').value || '').trim() || '（未填写内容）';
+    var doDel = function(){ r.parentNode.removeChild(r); updateMemMeta(); };
+    if (window.showConfirm){
+      window.showConfirm({
+        title: '删除这条记忆？',
+        message: '将移除「' + txt.slice(0, 40) + (txt.length > 40 ? '…' : '') + '」画像条目，保存后生效。',
+        okText: '删除', danger: true, onOk: doDel
+      });
+    } else { doDel(); }
+  });
+  return row;
+}
+function addMemRow(item){
+  var box = document.getElementById('memBox');
+  var empty = document.getElementById('memEmpty');
+  if (empty) empty.style.display = 'none';
+  box.appendChild(memRow(item));
+  updateMemMeta();
+  var last = box.lastElementChild;
+  if (last){ var inp = last.querySelector('.mem-text'); if (inp) inp.focus(); }
+}
+function updateMemMeta(){
+  var rows = document.querySelectorAll('#memBox .mem-row');
+  var n = 0, c = 0, p = 0, r = 0;
+  rows.forEach(function(row){
+    n++;
+    var s = row.querySelector('.mem-status').value;
+    if (s === 'confirmed') c++; else if (s === 'candidate') p++; else if (s === 'rejected') r++;
+  });
+  var meta = document.getElementById('memMeta');
+  meta.textContent = '共 ' + n + ' 条' +
+    (p ? ' · 待审 ' + p : '') + (c ? ' · 已确认 ' + c : '') + (r ? ' · 已忽略 ' + r : '');
+  var empty = document.getElementById('memEmpty');
+  if (empty) empty.style.display = n ? 'none' : 'block';
+}
+function openMemory(obj){
+  MEM_IDX = obj.index;
+  MEM_SYS = obj.system_name || '';
+  MEM_TYPES = obj.types || {};
+  MEM_STATUSES = obj.statuses || {};
+  document.getElementById('memSys').textContent = MEM_SYS ? '(' + MEM_SYS + ')' : '';
+  var box = document.getElementById('memBox');
+  box.querySelectorAll('.mem-row').forEach(function(r){ r.parentNode.removeChild(r); });
+  (obj.items || []).forEach(function(it){ box.appendChild(memRow(it)); });
+  updateMemMeta();
+  showMask('memMask');
+}
+function collectMemItems(){
+  var items = [];
+  document.querySelectorAll('#memBox .mem-row').forEach(function(row){
+    var text = row.querySelector('.mem-text').value.trim();
+    if (!text) return;
+    items.push({
+      id: row.dataset.id || '',
+      type: row.querySelector('.mem-type').value,
+      status: row.querySelector('.mem-status').value,
+      text: text
+    });
+  });
+  return items;
+}
+
+/* ---------- 桥接回推入口 ---------- */
+window.applyPets = function(obj){
+  if (obj && obj.__dialog__ === 'persona'){
+    openPersona(obj.index, obj.system_name, obj.text);
+    return;
+  }
+  if (obj && obj.__dialog__ === 'memory'){
+    openMemory(obj);
+    return;
+  }
+  renderPets(obj || {});
+};
+
+/* ---------- 卡片动作委托 ---------- */
+document.getElementById('petList').addEventListener('click', function(e){
+  var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
+  if (!btn) return;
+  var act = btn.getAttribute('data-act');
+  var i = parseInt(btn.getAttribute('data-i'), 10);
+  if (act === 'toggle'){
+    bridge({action:'toggle', index: i});
+  } else if (act === 'rename'){
+    var name = PETS[i] ? PETS[i].display_name : '';
+    openRename(i, name);
+  } else if (act === 'persona'){
+    bridge({action:'persona_load', index: i});
+  } else if (act === 'memory'){
+    bridge({action:'memory_load', index: i});
+  } else if (act === 'image'){
+    bridge({action:'image', index: i});
+  } else if (act === 'action_list'){
+    bridge({action:'action_list', index: i});
+  } else if (act === 'sequence'){
+    bridge({action:'sequence', index: i});
+  } else if (act === 'delete'){
+    bridge({action:'delete', index: i});   /* Python 侧 _confirm_sheet 二次确认 */
+  }
+});
+
+/* ---------- 顶部按钮与弹层 ---------- */
+document.getElementById('btnAdd').addEventListener('click', openAdd);
+document.getElementById('btnAddOk').addEventListener('click', function(){
+  bridge({action:'add',
+    display_name: document.getElementById('addDisplay').value,
+    system_name: document.getElementById('addSystem').value});
+});
+document.getElementById('btnRenOk').addEventListener('click', function(){
+  bridge({action:'rename', index: REN_IDX, name: document.getElementById('renInput').value});
+  hideMask('renMask');
+});
+document.getElementById('btnPerOk').addEventListener('click', function(){
+  bridge({action:'persona_save', index: PER_IDX, text: document.getElementById('pText').value});
+  hideMask('perMask');
+});
+/* 记忆弹层：新增 / 保存 / 复制概览 */
+document.getElementById('btnMemAdd').addEventListener('click', function(){ addMemRow(); });
+document.getElementById('btnMemOk').addEventListener('click', function(){
+  bridge({action:'memory_save', index: MEM_IDX, items: collectMemItems()});
+  hideMask('memMask');
+});
+document.getElementById('btnMemCopy').addEventListener('click', function(){
+  if (MEM_IDX < 0){ showToast('请先选择宠物', true); return; }
+  bridge({action:'memory_export', index: MEM_IDX});
+});
+document.querySelectorAll('[data-close]').forEach(function(b){
+  b.addEventListener('click', function(){ hideMask(b.getAttribute('data-close')); });
+});
+document.querySelectorAll('.md-mask').forEach(function(mask){
+  mask.addEventListener('click', function(e){ if (e.target === mask) hideMask(mask.id); });
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape'){
+    ['addMask','renMask','perMask','memMask'].forEach(hideMask);
+  }
+});
+
+renderPets(DATA);
+</script>
+</body>
+</html>

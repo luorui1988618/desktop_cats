@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Excel 模板配置</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.wrap{padding:16px 18px 80px}
+.sub-title{font-size:var(--ant-font-size-sm);font-weight:600;color:var(--ant-color-text-secondary);
+  margin:2px 0 10px;display:flex;align-items:center;gap:8px}
+.sub-title::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--ant-color-primary)}
+.field{display:flex;align-items:flex-start;gap:12px;margin-bottom:13px}
+.lb{width:88px;flex-shrink:0;padding-top:6px;color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm)}
+.ct{flex:1;min-width:0}
+.filebar{display:flex;gap:8px;align-items:center}
+.filebar input{flex:1;min-width:0;background:var(--ant-color-fill);color:var(--ant-color-text-tertiary);
+  font-size:var(--ant-font-size-xs);font-family:"SF Mono",Menlo,Consolas,monospace}
+.row2{display:grid;grid-template-columns:200px 1fr;gap:0 22px}
+
+details.rules{border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  padding:10px 14px;background:var(--ant-color-fill-tertiary)}
+details.rules summary{cursor:pointer;font-weight:600;font-size:var(--ant-font-size-sm);
+  color:var(--ant-color-text);outline:none}
+details.rules .rtable{margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 26px}
+details.rules .ritem{display:flex;align-items:baseline;gap:8px;font-size:var(--ant-font-size-xs)}
+details.rules .ritem b{width:52px;flex-shrink:0;font-size:11px}
+details.rules .ritem code{color:var(--ant-color-primary-text);
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:11px;width:88px;flex-shrink:0}
+details.rules .ritem span{color:var(--ant-color-text-tertiary)}
+
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tab{padding:4px 14px;border-radius:var(--ant-border-radius);border:1px solid var(--ant-color-border);
+  background:var(--ant-color-bg-container);color:var(--ant-color-text);cursor:pointer;
+  font-size:var(--ant-font-size-sm);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab:hover{border-color:var(--ant-color-primary);color:var(--ant-color-primary)}
+.tab.active{background:var(--ant-color-primary);border-color:var(--ant-color-primary);color:#fff}
+
+.r-card{border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  padding:10px 14px;margin-bottom:8px;background:var(--ant-color-bg-container)}
+.r-head{font-size:var(--ant-font-size-sm);font-weight:600;margin-bottom:6px}
+.r-line{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);margin-bottom:3px;
+  word-break:break-all;line-height:1.7}
+.r-line b{color:var(--ant-color-text-secondary);font-weight:500;margin-right:6px}
+.r-line code{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ant-color-primary-text);font-size:11px}
+.issues{margin-top:4px}
+.issue-item{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);
+  padding:2px 0;display:flex;gap:6px;align-items:baseline}
+.err-note{color:var(--ant-color-error);font-size:var(--ant-font-size-sm);
+  background:var(--ant-color-primary-bg);border-radius:var(--ant-border-radius);
+  padding:10px 14px;margin-bottom:10px;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <span class="header-title">Excel 模板配置</span>
+    <span class="badge">Web UI</span>
+  </div>
+
+  <!-- 基本信息 + 输出配置 -->
+  <div class="card">
+    <div class="card-title"><span>基本信息</span></div>
+    <div class="field">
+      <div class="lb">模板名称</div>
+      <div class="ct"><input type="text" id="f_name" placeholder="模板显示名"></div>
+    </div>
+    <div class="field">
+      <div class="lb">模板文件</div>
+      <div class="ct">
+        <div class="filebar">
+          <input type="text" id="f_file" readonly>
+          <button class="btn btn-default btn-sm" data-bridge='{"action":"open_file"}'>
+            <span class="bicon"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4.7c0-.9.7-1.6 1.6-1.6h3l1.8 2h6.1c.9 0 1.6.7 1.6 1.6v6c0 .9-.7 1.6-1.6 1.6H3.4a1.6 1.6 0 01-1.6-1.6z"/></svg></span>打开</button>
+        </div>
+      </div>
+    </div>
+    <div class="sub-title" style="margin-top:4px">输出配置（模板级别）</div>
+    <div class="row2">
+      <div class="field">
+        <div class="lb">输出格式</div>
+        <div class="ct">
+          <select class="ant-select" id="f_format">
+            <option value="md">md</option>
+            <option value="xlsx">xlsx</option>
+            <option value="json">json</option>
+            <option value="csv">csv</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <div class="lb">输出路径</div>
+        <div class="ct"><input type="text" id="f_path" placeholder="留空使用技能默认输出位置">
+          <div class="f-hint">仅本模板生效；全局默认输出目录在「Excel 报表」技能配置中设置</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 区域识别规则 -->
+  <details class="rules" open>
+    <summary><span class="licon"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 1.8h5.8L12.6 5.2v9H3.4z"/><path d="M9.2 1.8v3.4h3.4"/><path d="M6 8.4h4M6 10.9h4"/></svg></span>区域识别规则（在 Excel 中通过「名称管理器」定义）</summary>
+    <div class="rtable">
+      <div class="ritem"><b>配置区</b><code>CONFIG_*</code><span>固定参数（税率、折扣等）</span></div>
+      <div class="ritem"><b>数据区</b><code>INPUT_*</code><span>用户录入的数据</span></div>
+      <div class="ritem"><b>公式区</b><code>FORMULA_*</code><span>自动计算的公式</span></div>
+      <div class="ritem"><b>输出区</b><code>OUTPUT_*</code><span>最终报表输出</span></div>
+      <div class="ritem"><b>说明区</b><code>INFO_*</code><span>纯文本说明，不参与计算</span></div>
+    </div>
+  </details>
+
+  <!-- 工作表预览 -->
+  <div class="card">
+    <div class="card-title"><span>工作表预览</span><span class="card-sub">保存后重新打开以刷新</span></div>
+    <div id="scanErr" class="err-note" style="display:none"></div>
+    <div id="noSheets" class="empty" style="display:none">未识别到任何命名区域，请在 Excel 中配置区域标记</div>
+    <div class="tabs" id="tabs"></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <button class="btn btn-danger" data-bridge='{"action":"delete"}'>删除模板</button>
+  <span style="flex:1"></span>
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>取消</button>
+  <button class="btn btn-default" data-bridge='{"action":"update"}'>
+    <span class="bicon"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13.7 8a5.7 5.7 0 11-1.9-4.3"/><path d="M13.2 1.8v2.7h-2.7"/></svg></span>更新</button>
+  <button class="btn btn-primary" data-bridge='{"action":"save"}'>保存</button>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2600);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+var DATA = window.__PAGE_DATA__ || {};
+var sheets = DATA.sheets || [];
+var state = {active: 0};
+if (state.active >= sheets.length) state.active = 0;
+
+/* 区域类型 → 线性 SVG（页面禁用 emoji） */
+var REGION_ICONS = {
+  config: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.5"/><path d="M8 1.6v2M8 12.4v2M1.6 8h2M12.4 8h2M4 4l1.4 1.4M10.6 10.6L12 12M12 4l-1.4 1.4M5.4 10.6L4 12"/></svg>',
+  input: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.6" width="12" height="10.8" rx="1.5"/><path d="M2 6.2h12M6.2 2.6v10.8M10.6 6.2v7.2"/></svg>',
+  formula: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.8h8.6M4 2.8L9 8l-5 5.2h8.6"/></svg>',
+  output: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.4V3.8M4.7 7.1L8 3.8l3.3 3.3"/><path d="M2.6 11v1.8h10.8V11"/></svg>',
+  info: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 11.2V7.4M8 5.2v.1"/></svg>'
+};
+function regionIcon(t){ return REGION_ICONS[t] || '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="2.2"/></svg>'; }
+function warnIcon(){ return '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M8 2.6l6.2 10.8H1.8z"/><path d="M8 7v3M8 11.6v.1"/></svg>'; }
+function okIcon(){ return '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><circle cx="8" cy="8" r="6.2"/><path d="M5.2 8.3l2 2 3.6-4.3"/></svg>'; }
+
+function fillBase(){
+  document.getElementById('f_name').value = DATA.name || '';
+  document.getElementById('f_file').value = DATA.file_path || (DATA.filename ? '(相对) ' + DATA.filename : '');
+  document.getElementById('f_format').value = DATA.output_format || 'md';
+  document.getElementById('f_path').value = DATA.output_path || '';
+}
+function renderTabs(){
+  var el = document.getElementById('tabs');
+  var html = '';
+  sheets.forEach(function(s, i){
+    html += '<div class="tab' + (i === state.active ? ' active' : '') + '" data-tab="' + i + '">' + esc(s.name) + '</div>';
+  });
+  el.innerHTML = html;
+  el.style.display = sheets.length ? '' : 'none';
+}
+function renderSheet(){
+  var body = document.getElementById('sheetBody');
+  if (!sheets.length) return;
+  var s = sheets[state.active];
+  var html = '';
+  if (!s.cards || !s.cards.length){
+    html += '<div class="empty">该工作表未识别到命名区域</div>';
+  }
+  (s.cards || []).forEach(function(c){
+    html += '<div class="r-card">'
+      + '<div class="r-head"><span class="licon" style="color:var(--ant-color-primary-text)">' + regionIcon(c.type) + '</span>' + esc(c.title) + '</div>'
+      + '<div class="r-line"><b>命名</b><code>' + esc((c.names||[]).join('</code>, <code>')) + '</code></div>'
+      + '<div class="r-line"><b>范围</b>' + esc(c.row_info || '未识别') + '</div>';
+    if (c.fields && c.fields.length){
+      html += '<div class="r-line"><b>输入字段</b>' + esc(c.fields.join(', ')) + '</div>';
+    }
+    if (c.formula_count != null){
+      html += '<div class="r-line"><b>公式数</b>' + c.formula_count + ' 个命名区域</div>';
+    }
+    html += '</div>';
+  });
+  var issues = s.issues || [];
+  if (issues.length){
+    html += '<div class="issues"><div class="r-line" style="color:var(--ant-color-error);font-weight:600;margin-bottom:4px">' + warnIcon() + '问题列表（' + issues.length + ' 个）</div>';
+    issues.forEach(function(iss){
+      var dot = iss.severity === 'error' ? '<span class="sev-dot err"></span>' : '<span class="sev-dot warn"></span>';
+      html += '<div class="issue-item">' + dot + '<span><code style="color:var(--ant-color-text)">' + esc(iss.cell || '') + '</code>：' + esc(iss.message || '') + '</span></div>';
+    });
+    html += '</div>';
+  } else {
+    html += '<div class="issues" style="color:var(--ant-color-success);font-size:var(--ant-font-size-xs)">' + okIcon() + '模板结构检查通过，无异常</div>';
+  }
+  body.innerHTML = html;
+}
+function renderAll(){
+  fillBase();
+  // load_data 顶层 error（模板列表读取失败/模板已删除）与 scan_error（模板文件扫描失败）统一展示
+  var err = DATA.error || DATA.scan_error;
+  document.getElementById('scanErr').style.display = err ? '' : 'none';
+  document.getElementById('scanErr').textContent = err || '';
+  renderTabs();
+  if (sheets.length) renderSheet();
+  else document.getElementById('noSheets').style.display = err ? 'none' : '';
+}
+function collect(){
+  return {
+    name: document.getElementById('f_name').value,
+    output_format: document.getElementById('f_format').value,
+    output_path: document.getElementById('f_path').value
+  };
+}
+
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (t){
+    var p;
+    try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+    if (p.action === 'save') bridge({action:'save', values: collect()});
+    else bridge(p);
+    return;
+  }
+  var tab = e.target.closest ? e.target.closest('[data-tab]') : null;
+  if (tab){
+    var i = parseInt(tab.getAttribute('data-tab'), 10);
+    if (i !== state.active && i < sheets.length){ state.active = i; renderTabs(); renderSheet(); }
+  }
+});
+
+renderAll();
+</script>
+</body>
+</html>

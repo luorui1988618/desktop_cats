@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>宠物聊天</title>
+<link rel="stylesheet" href="common.css">
+<style>
+/* ============ 聊天页布局：左侧会话栏 + 右侧聊天主区 ============ */
+html,body{height:100%;overflow:hidden}
+body{display:flex;background:var(--ant-color-bg-layout)}
+
+/* ---- 主题色（注入自宠物气泡色） ---- */
+#theme{display:none}
+.layout{display:flex;width:100%;height:100%;min-width:0}
+
+/* ---- 左侧会话栏 ---- */
+.sidebar{width:220px;flex-shrink:0;display:flex;flex-direction:column;
+  background:var(--ant-color-bg-container);border-right:1px solid var(--ant-color-border-secondary)}
+.sb-head{display:flex;align-items:center;gap:8px;padding:12px 12px 10px;flex-shrink:0}
+.sb-avatar{width:26px;height:26px;border-radius:50%;object-fit:cover;
+  background:var(--ant-color-fill);flex-shrink:0}
+.sb-title{flex:1;min-width:0;font-weight:600;font-size:var(--ant-font-size);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-new{width:26px;height:26px;border-radius:var(--ant-border-radius);
+  display:inline-flex;align-items:center;justify-content:center;color:var(--ant-color-text-secondary);
+  background:transparent;border:none;cursor:pointer;flex-shrink:0}
+.sb-new:hover{background:var(--ant-color-primary-bg);color:var(--ant-color-primary)}
+.sb-sub{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  padding:0 12px 8px;flex-shrink:0}
+#sessList{flex:1;overflow-y:auto;padding:4px 8px 12px;min-height:0}
+.sess{position:relative;display:flex;align-items:center;gap:6px;padding:8px 8px;
+  border-radius:var(--ant-border-radius);cursor:pointer;margin-bottom:2px}
+.sess:hover{background:var(--ant-color-fill-secondary)}
+.sess.cur{background:var(--ant-color-primary-bg)}
+.sess .s-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;display:none}
+.sess.cur .s-dot{display:block;background:var(--ant-color-primary)}
+.sess .s-main{flex:1;min-width:0}
+.sess .s-name{font-size:var(--ant-font-size-sm);font-weight:500;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess.cur .s-name{color:var(--ant-color-primary-text)}
+.sess .s-meta{font-size:11px;color:var(--ant-color-text-tertiary);margin-top:1px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess .s-act{display:none;gap:2px;flex-shrink:0}
+.sess:hover .s-act{display:inline-flex}
+.sess .s-act button{width:22px;height:22px;border:none;background:transparent;
+  border-radius:var(--ant-border-radius-sm);cursor:pointer;color:var(--ant-color-text-tertiary);
+  display:inline-flex;align-items:center;justify-content:center;padding:0}
+.sess .s-act button:hover{background:var(--ant-color-fill);color:var(--ant-color-primary)}
+.sess .s-act button.del:hover{color:var(--ant-color-error)}
+
+/* ---- V11 项目域批次⑤：项目卡 + 会话/项目互斥单选（UI 共存显示） ----
+   选中会话：会话区 .cur 高亮，项目区不高亮（S.projOpen=null）；选项目：项目区 .proj.open 高亮 + 中栏展开，会话区不高亮（S.projOpen 覆盖会话选中） */
+.sb-sub-row{display:flex;align-items:center;justify-content:space-between}
+.sb-sub-row .sb-new{width:22px;height:22px}
+#projectList{flex:0 0 auto;overflow-y:auto;padding:4px 8px 12px;max-height:50%}
+.proj{border-radius:var(--ant-border-radius);margin-bottom:2px}
+/* 2026-09-07 档 A：archived 独立于 displayed；侧栏降透明 = archived=true 标记「已归档」 */
+.proj.archived .p-name{opacity:.55}
+.proj.archived .p-meta{color:var(--ant-color-text-quaternary)}
+.proj-head{display:flex;align-items:center;gap:5px;padding:7px 8px;cursor:pointer;
+  border-radius:var(--ant-border-radius)}
+.proj-head:hover{background:var(--ant-color-fill-secondary)}
+.proj-chev{width:13px;height:13px;flex-shrink:0;color:var(--ant-color-text-quaternary);
+  transition:transform .12s}
+.proj.open .proj-chev{transform:rotate(90deg)}
+.proj.open .proj-head{background:var(--ant-color-primary-bg)}
+/* 选项目时：仅项目行高亮；全局会话行临时不高亮（funcTab=true） */
+.proj.open .p-name{color:var(--ant-color-primary-text)}
+.proj.open .p-meta{color:var(--ant-color-primary)}
+/* 项目选中时，左栏会话区临时不高亮（funcTab 维度生效） */
+.funcTab.proj .sess.cur{background:transparent;color:inherit}
+.funcTab.proj .sess.cur .s-dot{display:none}
+.funcTab.proj .sess.cur .s-name{color:inherit}
+.funcTab.proj .sess.cur .s-meta{color:var(--ant-color-text-tertiary)}
+/* ---- V11.1 记忆库入口（嵌在左下角「项目」区域下方，独立维度） ---- */
+.sb-mem-tab{display:flex;align-items:center;gap:6px;padding:8px 10px;margin:2px 8px 4px;
+  border-radius:var(--ant-border-radius);cursor:pointer;flex-shrink:0;
+  border:1px solid transparent;
+  font-size:var(--ant-font-size-sm);font-weight:500;color:var(--ant-color-text-secondary)}
+.sb-mem-tab:hover{background:var(--ant-color-fill-secondary);color:var(--ant-color-text)}
+.sb-mem-tab.cur{background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);border-color:var(--ant-color-primary-bg)}
+.sb-mem-tab svg{flex-shrink:0;color:var(--ant-color-text-tertiary)}
+.sb-mem-tab.cur svg{color:var(--ant-color-primary)}
+/* funcTab=mem：会话区与项目区都临时不高亮（记忆库是独立维度） */
+.funcTab.mem .sess.cur{background:transparent;color:inherit}
+.funcTab.mem .sess.cur .s-dot{display:none}
+.funcTab.mem .sess.cur .s-name{color:inherit}
+.funcTab.mem .sess.cur .s-meta{color:var(--ant-color-text-tertiary)}
+.funcTab.mem .proj.open .p-name{color:inherit}
+.funcTab.mem .proj.open .p-meta{color:var(--ant-color-text-tertiary)}
+.funcTab.mem .proj.open .proj-head{background:transparent}
+.funcTab.mem .proj.open .proj-chev{transform:none}
+.proj .p-main{flex:1;min-width:0;min-width:0}
+.proj .p-name{font-size:var(--ant-font-size-sm);font-weight:500;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj .p-meta{font-size:11px;color:var(--ant-color-text-tertiary);margin-top:1px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj .p-act{display:none;gap:2px;flex-shrink:0}
+.proj-head:hover .p-act{display:inline-flex}
+.proj .p-act button{width:22px;height:22px;border:none;background:transparent;
+  border-radius:var(--ant-border-radius-sm);cursor:pointer;color:var(--ant-color-text-tertiary);
+  display:inline-flex;align-items:center;justify-content:center;padding:0}
+.proj .p-act button:hover{background:var(--ant-color-fill);color:var(--ant-color-primary)}
+.proj .p-act button.del:hover{color:var(--ant-color-error)}
+/* 关联会话列表区（共用 pbs-item 选中态） */
+.pb-sub{display:flex;align-items:center;gap:6px;margin:7px 0 3px;font-size:11px;
+  color:var(--ant-color-text-secondary)}
+.pb-new{border:none;background:transparent;color:var(--ant-color-primary);cursor:pointer;
+  font-size:11px;padding:1px 6px;border-radius:var(--ant-border-radius-sm);display:inline-flex;
+  align-items:center;gap:3px;margin-left:auto}
+.pb-new:hover{background:var(--ant-color-primary-bg)}
+.pb-empty{font-size:11px;color:var(--ant-color-text-tertiary);padding:3px 2px 4px}
+.pb-err{font-size:11px;color:var(--ant-color-error);padding:3px 2px 4px}
+.pbs-item{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:var(--ant-border-radius-sm);
+  cursor:pointer}
+.pbs-item:hover{background:var(--ant-color-fill)}
+.pbs-item.cur{background:var(--ant-color-primary-bg)}
+.pbs-item.cur .pbs-t{color:var(--ant-color-primary-text)}
+.pbs-item .s-dot{width:5px;height:5px;border-radius:50%;background:var(--ant-color-text-quaternary);
+  flex-shrink:0}
+.pbs-item.cur .s-dot{background:var(--ant-color-primary)}
+.pbs-item .pbs-t{flex:1;min-width:0;font-size:12px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbs-item .pbs-meta{font-size:10px;color:var(--ant-color-text-tertiary);flex-shrink:0}
+.pbs-item .pbs-del{display:none;width:16px;height:16px;border:none;background:transparent;
+  cursor:pointer;color:var(--ant-color-text-tertiary);align-items:center;justify-content:center;
+  padding:0;border-radius:var(--ant-border-radius-sm);flex-shrink:0}
+.pbs-item:hover .pbs-del{display:inline-flex}
+.pbs-item .pbs-del:hover{color:var(--ant-color-error);background:var(--ant-color-fill)}
+/* ---- 项目记录候选（V11 项目域批次②：L2 人审 + 归档） ---- */
+.pw-cand{display:flex;flex-direction:column;gap:4px}
+.pc-item{border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  padding:5px 6px;background:var(--ant-color-bg-container)}
+.pc-item.st-candidate{border-style:dashed}
+.pc-item.st-confirmed{border-style:solid}
+.pc-item.st-rejected{opacity:.55}
+.pc-item.st-rejected .pc-txt{text-decoration:line-through}
+.pc-top{display:flex;align-items:center;gap:5px;min-width:0}
+.pc-cat{font-size:10px;line-height:16px;padding:0 5px;border-radius:3px;flex-shrink:0;
+  background:var(--ant-color-fill-secondary);color:var(--ant-color-text-secondary)}
+.pc-item.st-confirmed .pc-cat{background:var(--ant-color-primary-bg);color:var(--ant-color-primary)}
+.pc-src{font-size:10px;color:var(--ant-color-text-tertiary);min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.pc-txt{font-size:12px;line-height:1.5;margin:3px 0 4px;color:var(--ant-color-text);
+  word-break:break-word}
+.pc-act{display:flex;gap:2px;justify-content:flex-end}
+.pc-act button{width:20px;height:20px;border:none;background:transparent;cursor:pointer;
+  color:var(--ant-color-text-tertiary);border-radius:var(--ant-border-radius-sm);
+  display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.pc-act button:hover{background:var(--ant-color-fill);color:var(--ant-color-primary)}
+.pc-act .pc-no:hover{color:var(--ant-color-text-secondary)}
+.pc-act .pc-del:hover{color:var(--ant-color-error)}
+.pc-radios{display:flex;flex-wrap:wrap;gap:4px 8px}
+.pc-radio{display:inline-flex;align-items:center;gap:3px;font-size:12px;cursor:pointer;
+  color:var(--ant-color-text-secondary)}
+.wb-row-ta{align-items:flex-start}
+.wb-row-ta textarea{width:100%;resize:vertical;font-family:inherit;font-size:var(--ant-font-size-sm)}
+/* ---- 文件树（V11 批次⑤：默认黑色文字 + 仅选中行蓝字 + 浅蓝底色） ---- */
+.tree{font-size:12px;user-select:none}
+.tree .tn{padding:3px 0;line-height:22px}
+.tree .tn-row{display:flex;align-items:center;gap:4px;cursor:pointer;border-radius:var(--ant-border-radius-sm);
+  padding:0 4px;min-width:0;color:var(--ant-color-text)}
+.tree .tn-row:hover{background:var(--ant-color-fill-secondary)}
+.tree .tn-row.cur{background:var(--ant-color-primary-bg);color:var(--ant-color-primary)}
+.tree .tn-row.cur .tr-name{color:var(--ant-color-primary)}
+.tree .tn-row.cur .tr-ico{color:var(--ant-color-primary)}
+.tree .tn-row .tr-ico{width:14px;height:14px;flex-shrink:0;color:var(--ant-color-text-tertiary);
+  transition:none}
+.tree .tn-row .tr-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:12px;color:var(--ant-color-text)}
+/* 文件类型配色：dir 黄底 / txt 蓝底 / img 绿底 皆主文本色；other 警示橙（不可预览/不可读） */
+.tree .tn-row.k-dir .tr-ico{color:#D48806}
+.tree .tn-row.k-txt .tr-ico{color:#1677FF}
+.tree .tn-row.k-img .tr-ico{color:#389E0D}
+.tree .tn-row.k-other .tr-ico{color:#D4380D}
+.tree .tn-row.k-other .tr-name{color:#D4380D;font-weight:500}
+.tree .tn-row.k-other:hover{background:#FFF1F0}
+.tree .tn-row.k-other.cur{background:#FFE7E5;color:#D4380D}
+.tree .tn-row.k-other.cur .tr-ico{color:#D4380D}
+.tree .tn-row.k-other.cur .tr-name{color:#D4380D}
+/* 不可预览/不可读文件提示条：橙底胶囊，比纯灰字更醒目 */
+.tree .tn-row .tr-tip{font-size:10px;color:#D4380D;flex-shrink:0;
+  background:#FFF1F0;border:1px solid #FFCCC7;border-radius:6px;padding:0 5px;line-height:14px;
+  font-weight:500;letter-spacing:.2px}
+.tree .tn-children{display:none;padding-left:14px}
+.tree .tn.open > .tn-children{display:block}
+.tree .tn.trunc-note{font-size:11px;color:var(--ant-color-text-quaternary);padding:1px 4px}
+/* ---- 项目工作台中栏（V11 项目域批次②：点击项目行开/关） ---- */
+.pwork{width:300px;flex-shrink:0;display:flex;flex-direction:column;
+  background:var(--ant-color-bg-container);border-right:1px solid var(--ant-color-border-secondary)}
+.pwork[hidden]{display:none}
+.pw-head{display:flex;align-items:center;gap:6px;padding:10px 12px;flex-shrink:0;
+  border-bottom:1px solid var(--ant-color-border-secondary)}
+.pw-tit{flex:1;min-width:0}
+.pw-name{font-size:var(--ant-font-size);font-weight:600;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw-key{font-size:11px;color:var(--ant-color-text-tertiary);margin-top:1px}
+.pw-act{display:flex;gap:2px;flex-shrink:0}
+.pw-act button{width:24px;height:24px;border:none;background:transparent;cursor:pointer;
+  color:var(--ant-color-text-tertiary);border-radius:var(--ant-border-radius-sm);
+  display:inline-flex;align-items:center;justify-content:center;padding:0}
+.pw-act button:hover{background:var(--ant-color-fill);color:var(--ant-color-primary)}
+.pw-act button:last-child:hover{color:var(--ant-color-error)}
+.pw-body{flex:1;min-height:0;overflow-y:auto;padding:2px 10px 12px}
+.pw-body .pb-sub{margin-top:10px}
+.pw-back{flex-shrink:0;padding:8px 12px;border-top:1px solid var(--ant-color-border-secondary)}
+.pw-back button{width:100%;height:28px;border:1px solid var(--ant-color-border);
+  background:transparent;border-radius:var(--ant-border-radius);cursor:pointer;
+  color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm);
+  display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.pw-back button:hover{background:var(--ant-color-fill-secondary);color:var(--ant-color-primary)}
+/* ---- 文件预览层（覆盖 main 区，右侧打开 md/文本） ---- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--ant-color-bg-container);position:relative}
+.fileview{position:absolute;inset:0;z-index:60;background:var(--ant-color-bg-container);
+  display:none;flex-direction:column}
+.fileview.show{display:flex}
+/* ---- V11.1 记忆库 iframe 容器（覆盖 main 区，替代聊天组件） ---- */
+.memview{position:absolute;inset:0;z-index:55;background:var(--ant-color-bg-container);display:none;flex-direction:column}
+.memview.show{display:flex}
+.memview-bar{display:flex;align-items:center;gap:8px;padding:8px 14px;flex-shrink:0;
+  border-bottom:1px solid var(--ant-color-border-secondary);background:var(--ant-color-bg-container)}
+.memview-tit{font-weight:600;font-size:var(--ant-font-size-sm);color:var(--ant-color-text)}
+.memview-sub{font-size:11px;color:var(--ant-color-text-tertiary);margin-left:6px}
+.memview-close{margin-left:auto;width:26px;height:26px;border:none;background:transparent;cursor:pointer;color:var(--ant-color-text-secondary);
+  border-radius:var(--ant-border-radius-sm);display:inline-flex;align-items:center;justify-content:center}
+.memview-close:hover{background:var(--ant-color-fill);color:var(--ant-color-text)}
+.memview-body{flex:1;min-height:0;overflow:hidden}
+.memview-body iframe{width:100%;height:100%;border:0;background:var(--ant-color-bg-container)}
+/* 当记忆库打开（main 加 .has-memview）：聊天组件全部隐藏，memview 显示 */
+.main.has-memview .topbar,
+.main.has-memview .msgs,
+.main.has-memview .composer,
+.main.has-memview .fileview{display:none}
+.main.has-memview .memview{display:flex}
+.fv-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;flex-shrink:0;
+  border-bottom:1px solid var(--ant-color-border-secondary);background:var(--ant-color-bg-container)}
+.fv-bar .fv-path{flex:1;min-width:0;font-size:var(--ant-font-size-sm);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ant-color-text-secondary)}
+.fv-close{width:26px;height:26px;border:none;background:transparent;cursor:pointer;color:var(--ant-color-text-secondary);
+  border-radius:var(--ant-border-radius-sm);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.fv-close:hover{background:var(--ant-color-fill);color:var(--ant-color-text)}
+.fv-body{flex:1;min-height:0;overflow:auto;padding:14px 22px;font-size:var(--ant-font-size);
+  color:var(--ant-color-text);line-height:1.7}
+.fv-body pre{background:var(--ant-color-fill-secondary);border-radius:var(--ant-border-radius);
+  padding:10px 12px;overflow:auto;font-size:12px;font-family:Menlo,Consolas,monospace;line-height:1.55}
+.fv-body code{font-family:Menlo,Consolas,monospace}
+.fv-body p code,.fv-body li code{background:var(--ant-color-fill-secondary);padding:1px 5px;
+  border-radius:4px;font-size:12px}
+.fv-body h1,.fv-body h2,.fv-body h3{margin:14px 0 6px;line-height:1.4}
+.fv-body h1{font-size:22px;border-bottom:1px solid var(--ant-color-border-secondary);padding-bottom:6px}
+.fv-body h2{font-size:18px} .fv-body h3{font-size:15px}
+.fv-body blockquote{border-left:3px solid var(--ant-color-border);margin:8px 0;padding:2px 12px;
+  color:var(--ant-color-text-secondary);background:var(--ant-color-fill-quaternary, transparent)}
+.fv-body ul,.fv-body ol{padding-left:22px;margin:6px 0}
+.fv-body li{margin:2px 0}
+.fv-body table{border-collapse:collapse;margin:8px 0;font-size:13px}
+.fv-body th,.fv-body td{border:1px solid var(--ant-color-border-secondary);padding:4px 10px}
+.fv-body th{background:var(--ant-color-fill-secondary);font-weight:600}
+.fv-body a{color:var(--ant-color-primary)}
+.fv-body hr{border:none;border-top:1px solid var(--ant-color-border-secondary);margin:12px 0}
+.fv-body img{max-width:100%}
+.fv-body .md-empty{color:var(--ant-color-text-tertiary)}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;flex-shrink:0;
+  border-bottom:1px solid var(--ant-color-border-secondary)}
+.tb-avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;
+  background:var(--ant-color-fill);flex-shrink:0}
+.tb-name{font-weight:600;font-size:var(--ant-font-size);max-width:200px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-sep{width:1px;height:16px;background:var(--ant-color-border);flex-shrink:0}
+.tb-sess{font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+/* 顶栏右侧操作（仅"显示思考"开关） */
+.tb-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.tb-actions .switch{height:24px}
+.tb-actions .sw-track{width:34px;height:19px}
+.tb-actions .sw-track::after{width:15px;height:15px}
+.tb-actions .switch input:checked + .sw-track::after{transform:translateX(15px)}
+.tb-actions .sw-label{font-size:var(--ant-font-size-xs)}
+
+/* ---- 消息区 ---- */
+.msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 16px 8px;background:var(--ant-color-bg-layout)}
+.msg{display:flex;margin-bottom:14px;align-items:flex-start;gap:8px}
+/* 头像：用户消息整体右贴（铁律：右锚点 = 头像外侧右边缘；头像最右、user-body 紧贴其左、气泡贴右边缘对齐头像左）
+   注意：DOM 顺序 [user-body, avatar]，row-reverse 会把 avatar 甩到最左（与背景同色不可见）——
+   必须用默认 row + justify-content:flex-end，让 avatar 排到视觉最右，body 内 align-items:flex-end
+   让气泡贴在 body 右边缘（即 avatar 左边缘）。 */
+.msg.user{justify-content:flex-end}
+.m-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0;
+  background:var(--ant-color-fill);margin-top:2px}
+.ai-body{min-width:0;max-width:76%;display:flex;flex-direction:column;align-items:flex-start}
+.msg.user .user-body{min-width:0;max-width:76%;display:flex;flex-direction:column;align-items:flex-end}
+/* 状态行（agent 名 + 状态） */
+.m-status{font-size:11px;color:var(--ant-color-text-tertiary);margin-bottom:3px;
+  display:flex;align-items:center;gap:5px}
+.st-dot{width:6px;height:6px;border-radius:50%;background:var(--ant-color-text-quaternary);display:inline-block}
+.st-dot.run{background:var(--ant-color-primary);animation:blink 1.2s infinite}
+.st-dot.fail{background:var(--ant-color-error)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+/* 思考过程块 */
+.reason{width:100%;background:var(--ant-color-fill-tertiary);
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  margin-bottom:6px;overflow:hidden}
+.reason-h{display:flex;align-items:center;gap:5px;padding:5px 10px;cursor:pointer;
+  font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);user-select:none}
+.reason-h:hover{color:var(--ant-color-primary)}
+.reason-h svg{transition:transform .18s;flex-shrink:0}
+.reason.collapsed .reason-h svg{transform:rotate(-90deg)}
+.reason-b{font-size:12px;line-height:1.7;color:var(--ant-color-text-secondary);
+  white-space:pre-wrap;word-break:break-word;padding:0 12px 9px;max-height:320px;overflow-y:auto}
+.reason.collapsed .reason-b{display:none}
+/* 工具调用可视化卡片（与 reason 折叠语义统一：chev 在左 + 标题 + 右侧状态徽章，无边框装饰） */
+.tool-cards{width:100%;display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.tool-card{background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius);padding:7px 10px;box-shadow:var(--ant-box-shadow-card)}
+.tool-card.fail{border-color:var(--ant-color-error-border,var(--ant-color-error))}
+.tc-head{display:flex;align-items:center;gap:6px;font-size:var(--ant-font-size-sm);color:var(--ant-color-text);
+  cursor:pointer;user-select:none;padding:2px 4px;margin:-2px -4px;border-radius:var(--ant-border-radius-sm)}
+.tc-head:hover{background:var(--ant-color-fill-secondary)}
+.tc-head svg.chev{transition:transform .18s;flex-shrink:0;color:var(--ant-color-text-tertiary)}
+.tc-head svg.tool-ic{flex-shrink:0;color:var(--ant-color-text-secondary)}
+.tool-card.collapsed .tc-head svg.chev{transform:rotate(-90deg)}
+.tc-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-status{margin-left:auto;flex-shrink:0;font-size:11px;font-weight:600;padding:1px 7px;border-radius:10px}
+.tc-status.ok{color:var(--ant-color-success, #52c41a);background:var(--ant-color-success-bg, rgba(82,196,26,.12))}
+.tc-status.fail{color:var(--ant-color-error);background:var(--ant-color-error-bg, rgba(255,38,5,.1))}
+.tc-meta{font-size:11px;color:var(--ant-color-text-tertiary);margin-top:2px}
+.tc-err{font-size:var(--ant-font-size-xs);color:var(--ant-color-error);margin-top:4px;
+  white-space:pre-wrap;word-break:break-word}
+/* 展开区：完整参数 + 返回结果 + 错误 */
+.tc-detail{display:none;font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);
+  margin-top:8px;padding-top:8px;border-top:1px dashed var(--ant-color-border-secondary)}
+.tool-card:not(.collapsed) .tc-detail{display:block}
+.tool-card.fail:not(.collapsed) .tc-detail{border-top-color:rgba(255,38,5,.3)}
+.tc-detail .t-sec{font-weight:600;color:var(--ant-color-text-tertiary);margin:8px 0 4px;font-size:11px;letter-spacing:.02em}
+.tc-detail .t-sec:first-child{margin-top:0}
+.tc-detail pre{margin:0;padding:6px 8px;background:var(--ant-color-fill-tertiary);
+  border-radius:var(--ant-border-radius-sm);font-family:"SF Mono",Menlo,Consolas,monospace;
+  font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;
+  max-height:260px;overflow-y:auto;color:var(--ant-color-text)}
+.tc-detail pre.t-err-pre{background:rgba(255,38,5,.06);color:var(--ant-color-error)}
+/* 图片网格（消息内） */
+.imgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;justify-content:flex-end}
+.msg.ai .imgs{justify-content:flex-start}
+.imgs img{width:104px;height:104px;object-fit:cover;border-radius:var(--ant-border-radius);
+  cursor:zoom-in;border:1px solid var(--ant-color-border-secondary);background:var(--ant-color-fill)}
+/* 气泡 */
+.bub{padding:8px 12px;border-radius:12px;white-space:pre-wrap;word-break:break-word;
+  font-size:var(--ant-font-size);line-height:1.65;max-width:100%}
+.bub.user-bub{background:var(--ant-color-primary);color:#fff;border-top-right-radius:4px}
+.bub.ai-bub{background:var(--ant-color-bg-container);color:var(--ant-color-text);
+  border:1px solid var(--ant-color-border-secondary);border-top-left-radius:4px;
+  box-shadow:var(--ant-box-shadow-card)}
+.bub .caret{display:inline-block;width:7px;height:14px;margin-left:2px;vertical-align:-2px;
+  background:var(--ant-color-primary);animation:blink 1s infinite}
+.img-only-text{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);
+  padding:2px 2px 0;font-style:normal}
+.empty-tip{text-align:center;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);
+  padding:56px 20px;user-select:none}
+
+/* ---- 输入区 ---- */
+.composer{flex-shrink:0;border-top:1px solid var(--ant-color-border-secondary);
+  background:var(--ant-color-bg-container);padding:8px 14px 10px}
+.cmdbar{display:flex;align-items:center;gap:6px;padding-bottom:8px;position:relative}
+/* 「+命令」触发按钮——chip 数量增多时折叠到 popover */
+.btn-cmd-more{
+  flex-shrink:0;display:inline-flex;align-items:center;gap:6px;
+  height:28px;padding:0 12px;
+  border-radius:var(--ant-border-radius);
+  border:1px dashed var(--ant-color-primary);
+  background:var(--ant-color-primary-bg);color:var(--ant-color-primary);
+  font-size:var(--ant-font-size-xs);font-weight:500;cursor:pointer;transition:all .15s;
+  font-family:inherit;
+}
+.btn-cmd-more:hover{background:var(--ant-color-primary-bg-hover);border-style:solid}
+.btn-cmd-more.open{background:var(--ant-color-primary);border-color:var(--ant-color-primary);color:#fff;border-style:solid}
+.btn-cmd-more svg{transition:transform .18s}
+.btn-cmd-more.open svg{transform:rotate(45deg)}
+/* 命令弹层（popover） */
+.cmd-popover{
+  position:absolute;z-index:9999;min-width:260px;max-width:420px;
+  max-height:calc(100vh - 16px);overflow-y:auto;
+  background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius-lg);
+  box-shadow:0 6px 16px rgba(0,0,0,.12),0 2px 4px rgba(0,0,0,.08);
+  padding:6px 0;animation:popIn .14s ease-out;
+}
+/* popover 自身滚动条（避免 macOS WebView 默认双层 indicator） */
+.cmd-popover::-webkit-scrollbar{width:8px}
+.cmd-popover::-webkit-scrollbar-thumb{background:var(--ant-color-fill-tertiary);border-radius:4px}
+.cmd-popover::-webkit-scrollbar-thumb:hover{background:var(--ant-color-border)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.cp-section{padding:2px 0}
+.cp-section + .cp-section{
+  border-top:1px solid var(--ant-color-border-secondary);
+  margin-top:4px;padding-top:4px;
+}
+.cp-empty{padding:10px 14px;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+.cp-title{
+  font-size:11px;color:var(--ant-color-text-tertiary);
+  padding:4px 14px 2px;letter-spacing:.3px;
+}
+.cp-item{
+  display:flex;flex-direction:column;gap:3px;
+  width:100%;padding:7px 14px;background:transparent;border:none;cursor:pointer;
+  text-align:left;color:var(--ant-color-text);
+  font-size:var(--ant-font-size-sm);font-family:inherit;
+  transition:background .12s;
+}
+.cp-item:hover{background:var(--ant-color-fill-secondary);color:var(--ant-color-primary)}
+.cp-item:active{background:var(--ant-color-fill)}
+.cp-item .cp-label{
+  font-weight:600;color:var(--ant-color-text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.cp-item .cp-trigger{
+  font-size:11px;color:var(--ant-color-text-tertiary);
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  background:var(--ant-color-fill-quaternary, rgba(0,0,0,.04));
+  padding:2px 8px;border-radius:var(--ant-border-radius-sm);
+  word-break:break-all;white-space:pre-wrap;line-height:1.5;
+  max-height:none;align-self:flex-start;max-width:100%;
+}
+.cp-item:hover .cp-label,
+.cp-item:hover .cp-trigger{color:var(--ant-color-primary)}
+
+.cmd-g{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  flex-shrink:0;margin-right:2px}
+.chip{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;
+  border-radius:12px;border:1px solid var(--ant-color-border);background:var(--ant-color-bg-container);
+  color:var(--ant-color-text);font-size:var(--ant-font-size-xs);cursor:pointer;transition:all .15s}
+.chip:hover{border-color:var(--ant-color-primary);color:var(--ant-color-primary);background:var(--ant-color-primary-bg)}
+.cmd-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.cmd-actions .switch{height:24px}
+.cmd-actions .sw-track{width:34px;height:19px}
+.cmd-actions .sw-track::after{width:15px;height:15px}
+.cmd-actions .switch input:checked + .sw-track::after{transform:translateX(15px)}
+.cmd-actions .sw-label{font-size:var(--ant-font-size-xs)}
+.img-btn{height:24px;border-radius:12px}
+.img-btn[disabled]{opacity:.45;cursor:not-allowed}
+/* 待发图片预览 */
+.preview-wrap{display:none;padding-bottom:8px}
+.preview-wrap.show{display:block}
+.pv-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pv-item{position:relative;width:64px;height:64px}
+.pv-item img{width:64px;height:64px;object-fit:cover;border-radius:var(--ant-border-radius);
+  border:1px solid var(--ant-color-border-secondary);cursor:zoom-in;background:var(--ant-color-fill)}
+.pv-del{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;
+  background:rgba(0,0,0,.62);border:none;color:#fff;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;padding:0;line-height:1}
+.pv-del:hover{background:var(--ant-color-error)}
+.pv-sum{width:100%;font-size:11px;color:var(--ant-color-text-tertiary);margin-top:6px}
+.input-row{display:flex;gap:8px;align-items:flex-end}
+#inputBox{flex:1;min-height:84px;max-height:180px;height:84px;resize:none;font-size:var(--ant-font-size);
+  line-height:1.6;padding:8px 12px}
+.send-btn{height:36px;padding:0 22px;flex-shrink:0;font-size:var(--ant-font-size)}
+.send-btn[disabled]{opacity:.5;cursor:not-allowed}
+.send-btn[disabled]:hover{opacity:.5}
+.input-hint{font-size:11px;color:var(--ant-color-text-tertiary);padding:4px 2px 0;
+  display:flex;justify-content:space-between}
+
+/* ---- 弹层 ---- */
+.lb-mask{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center}
+.lb-mask img{max-width:92vw;max-height:92vh;border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);background:#fff}
+.wb-dialog .inp{margin:2px 0 14px}
+input.prompt-inp{height:34px;font-size:var(--ant-font-size)}
+@media (max-width:720px){
+  .sidebar{width:180px}
+}
+/* V11 收尾：短程回忆「上次聊过…」折叠面板（侧栏，展示当前宠物会话纪要） */
+.recall{margin:0 8px 8px;border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);background:var(--ant-color-fill-quaternary);overflow:hidden}
+.recall[hidden]{display:none}
+.recall-head{display:flex;align-items:center;gap:6px;padding:7px 10px;cursor:pointer;user-select:none}
+.recall-ico{color:var(--ant-color-text-tertiary);flex:0 0 auto}
+.recall-tit{font-size:12px;font-weight:600;color:var(--ant-color-text)}
+.recall-cnt{font-size:11px;color:var(--ant-color-text-secondary);background:var(--ant-color-fill);border-radius:10px;padding:0 6px;min-width:18px;text-align:center}
+.recall-chev{margin-left:auto;color:var(--ant-color-text-tertiary);transition:transform .15s}
+.recall-body{padding:2px 8px 8px}
+.recall-body[hidden]{display:none}
+.recall-item{padding:7px 8px;margin-top:6px;background:var(--ant-color-bg-container);border-radius:var(--ant-border-radius-sm);border:1px solid var(--ant-color-border)}
+.recall-sum{font-size:12px;line-height:1.5;color:var(--ant-color-text);white-space:pre-wrap;word-break:break-word}
+.recall-meta{margin-top:3px;font-size:10.5px;color:var(--ant-color-text-tertiary)}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- 左侧栏：宠物头 + 会话/项目 Tab 切换（V11 项目域批次④：会话与项目互为 Tab 关系） -->
+  <aside class="sidebar">
+    <div class="sb-head">
+      <img class="sb-avatar" id="petAvatar" alt="">
+      <div class="sb-title" id="petName">宠物</div>
+      <button class="sb-new" id="btnNew" title="新建会话">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+      </button>
+    </div>
+    <!-- V11 收尾：短程回忆「上次聊过…」区（折叠，展示当前宠物会话纪要，仅已落盘、不含候选） -->
+    <div class="recall" id="recall" hidden>
+      <div class="recall-head" id="recallHead">
+        <svg class="recall-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 1 1.6 3.7M3 11v2h2"/><path d="M8.5 5.5v3l2 1.2"/></svg>
+        <span class="recall-tit">上次聊过</span>
+        <span class="recall-cnt" id="recallCount">0</span>
+        <svg class="recall-chev" id="recallChev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
+      </div>
+      <div class="recall-body" id="recallBody" hidden></div>
+    </div>
+    <!-- V11 项目域：左栏"会话列表" + "项目列表" 二级面板共存显示；功能上互斥单选（批次④回退） -->
+    <div class="sb-sub">会话列表</div>
+    <div id="sessList"></div>
+    <div class="sb-sub sb-sub-row"><span>项目 (<span id="projCount">0</span>)</span><button class="sb-new" id="btnProjNew" title="新建项目"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg></button></div>
+    <div id="projectList"></div>
+    <!-- V11.1 记忆库入口（嵌入到主区显示，独立维度；点会话/项目自动关闭） -->
+    <div class="sb-mem-tab" id="btnMemLib" title="记忆库（嵌入右侧主区；点会话或项目自动关闭）">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 2.5h11v11h-11z"/><path d="M5.5 2.5v11M8.5 2.5v11M2.5 5.5h11M2.5 8.5h11M2.5 11.5h11"/></svg>
+      <span>记忆库</span>
+    </div>
+  </aside>
+
+  <!-- V11 项目域批次④：项目工作台中栏（Tab=项目 时出现；含项目头 + 关联会话 + 文件树） -->
+  <aside class="pwork" id="pwork" hidden>
+    <div class="pw-head">
+      <div class="pw-tit">
+        <span class="pw-name" id="pwName"></span>
+        <span class="pw-key" id="pwKey"></span>
+      </div>
+      <div class="pw-act">
+        <button id="pwEdit" title="编辑项目"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.3a1.5 1.5 0 0 1 2.1 2.1L5 12.8 2 13.7l.9-3 8.4-8.4z"/></svg></button>
+        <button id="pwHide" title="不在桌面显示（软删）"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M6.5 2.5h3M6.5 7v4.5M9.5 7v4.5M4 4.5l.6 9a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-9"/></svg></button>
+      </div>
+    </div>
+    <div class="pw-body">
+      <div class="pb-sub"><span>关联会话</span>
+        <button class="pb-new" id="pwNewSess" title="从项目入口新建会话（自动归属本项目）"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>新建</button></div>
+      <div class="pw-sess" id="pwSessWrap"></div>
+      <!-- V11 项目域批次②：项目记录候选（L2）—— 蒸馏产出待审 + 人写，可确认/忽略/编辑/归档 -->
+      <div class="pb-sub"><span>项目记录候选</span>
+        <button class="pb-new" id="pwCandAdd" title="手动写一条项目记录（人写即已确认）"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>新增</button></div>
+      <div class="pw-cand" id="pwCandWrap"></div>
+      <div class="pb-sub"><span>文件</span></div>
+      <div class="pw-tree" id="pwTreeWrap"></div>
+    </div>
+  </aside>
+
+  <!-- 右侧聊天主区 -->
+  <main class="main">
+    <div class="topbar">
+      <img class="tb-avatar" id="tbAvatar" alt="">
+      <span class="tb-name" id="tbName"></span>
+      <span class="tb-sep"></span>
+      <span class="tb-sess" id="tbTitle"></span>
+      <div class="tb-actions">
+        <label class="switch" title="开启后会在每条 AI 消息上方显示思考过程"><input type="checkbox" id="topSw"><span class="sw-track"></span><span class="sw-label">显示思考</span></label>
+        <label class="switch" title="开启后会在每条 AI 消息中显示工具调用卡片（默认折叠，点标题展开参数与返回结果）"><input type="checkbox" id="topToolSw"><span class="sw-track"></span><span class="sw-label">显示工具</span></label>
+      </div>
+    </div>
+
+    <div class="msgs" id="msgs"></div>
+
+    <div class="composer">
+      <div class="cmdbar" id="cmdbar"></div>
+      <div class="preview-wrap" id="pvWrap">
+        <div class="pv-row" id="pvRow"></div>
+        <div class="pv-sum" id="pvSum"></div>
+      </div>
+      <div class="input-row">
+        <textarea id="inputBox" placeholder="输入消息，Enter 发送，Shift+Enter 换行，Cmd/Ctrl+V 粘贴文本或图片"></textarea>
+        <button class="btn btn-primary send-btn" id="btnSend" disabled>发送</button>
+      </div>
+      <div class="input-hint"><span id="imgBtnInfo"></span><span id="sendingTip"></span></div>
+    </div>
+    <!-- V11 项目域：文件预览层（右侧打开选中 md/文本；覆盖聊天区，可关闭回聊天） -->
+    <div class="fileview" id="fileView">
+      <div class="fv-bar">
+        <span class="fv-path" id="fvPath"></span>
+        <button class="fv-close" id="fvClose" title="关闭预览（回到聊天）"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+      </div>
+      <div class="fv-body" id="fvBody"></div>
+    </div>
+    <!-- V11.1 记忆库 iframe 容器（覆盖聊天区，由 sidebar 底部「记忆库」按钮开/关） -->
+    <div class="memview" id="memView">
+      <div class="memview-bar">
+        <span class="memview-tit">记忆库</span>
+        <span class="memview-sub">L1/L2/L3 · 语义检索 + 分层浏览</span>
+        <button class="memview-close" id="memViewClose" title="关闭（回到聊天）"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+      </div>
+      <div class="memview-body"><iframe id="memFrame" title="记忆库"></iframe></div>
+    </div>
+  </main>
+</div>
+
+<!-- 大图 lightbox -->
+<div class="lb-mask" id="lightbox" style="display:none" onclick="hideLightbox()"></div>
+
+<!-- 命令 popover（折叠 API / 技能入口，挂在 body 上避免 cmdbar 裁切） -->
+<div class="cmd-popover" id="cmdPopover" style="display:none"></div>
+<!-- 轻量 toast（复制成功/失败反馈；common.css .toast 样式已内联注入） -->
+<div id="toast" class="toast"></div>
+
+<script>
+/* ==================== 工具 ==================== */
+function post(o){ try{ window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(o)); }catch(e){} }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fmtTime(t){
+  if(!t) return '';
+  var d=new Date(t); if(isNaN(d)) return '';
+  function p(n){return (n<10?'0':'')+n;}
+  var now=new Date();
+  if(d.toDateString()===now.toDateString()) return p(d.getHours())+':'+p(d.getMinutes());
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+function fmtBytes(n){ n=Number(n||0);
+  if(n<=0) return '0 B';
+  if(n<1024) return n+' B';
+  if(n<1048576) return (n/1024).toFixed(1)+' KB';
+  return (n/1048576).toFixed(2)+' MB'; }
+var toastTimer=null;
+function showToast(text,isError){
+  var old=document.querySelector('.toast'); if(old) old.remove();
+  var d=document.createElement('div'); d.className='toast'+(isError?' error':''); d.textContent=text;
+  document.body.appendChild(d);
+  requestAnimationFrame(function(){ d.classList.add('show'); });
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ d.classList.remove('show');
+    setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); },300); },2800);
+}
+/* ==================== 状态 ==================== */
+var S={ pet:{name:'宠物',avatar:null,userAvatar:null,bubble:[255,204,204]},
+  showReasoning:false,showToolCalls:true,maxImages:5,sessions:[],current:null,title:'',
+  messages:[], pending:[], sending:false, commands:{api:[],skill:[]}, projects:[],
+  projOpen:null, projData:{}, currentProject:null, funcTab:'sess' /* 'sess'|'proj'|'mem' 三选一：左栏同时仅一个高亮维度 */,
+  memOpen:false /* V11.1 记忆库嵌入式开关（iframe 嵌在主区） */ };
+var reachedTop=false;
+var msgsEl=document.getElementById('msgs');
+
+/* ==================== 渲染：会话栏 ==================== */
+function renderSessions(){
+  try{
+    var list=document.getElementById('sessList');
+    if(!list){ console.warn('[chat] #sessList 元素不存在'); return; }
+    var cur=S.sessions.slice().reverse();   // 最新会话置顶
+    if(!cur.length){ list.innerHTML='<div class="empty">暂无会话</div>'; return; }
+    var html='';
+    cur.forEach(function(s){
+      var isCur=(s.id===S.current);
+      html+='<div class="sess'+(isCur?' cur':'')+'" data-id="'+esc(s.id)+'">'
+        +'<span class="s-dot"></span>'
+        +'<div class="s-main" title="'+esc(s.title)+'">'
+        +'<div class="s-name">'+esc(s.title||'无标题')+'</div>'
+        +'<div class="s-meta">'+fmtTime(s.updated_at)+(s.message_count?' · '+s.message_count+' 条':'')+'</div>'
+        +'</div>'
+        +'<div class="s-act">'
+        +'<button class="rn" title="重命名" data-id="'+esc(s.id)+'"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.3a1.5 1.5 0 0 1 2.1 2.1L5 12.8 2 13.7l.9-3 8.4-8.4z"/></svg></button>'
+        +'<button class="del" title="删除" data-id="'+esc(s.id)+'"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M6.5 2.5h3M6.5 7v4.5M9.5 7v4.5M4 4.5l.6 9a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-9"/></svg></button>'
+        +'</div></div>';
+    });
+    list.innerHTML=html;
+    // 事件委托：切换 / 重命名 / 删除
+    list.onclick=function(e){
+      var item=e.target.closest('.sess');
+      if(!item) return;
+      var id=item.getAttribute('data-id');
+      if(e.target.closest('.rn')){ renamePrompt(id); return; }
+      if(e.target.closest('.del')){ deleteConfirm(id); return; }
+      // V11.1 记忆库/项目互斥关闭：无条件先关（即便点的是当前 .cur 会话，
+      // 也要回到聊天区；之前用 !item.classList.contains('cur') 包住整段导致
+      // 重选当前会话时记忆库不会关——用户报"点击无法进入会话"）
+      if(S.memOpen){ closeMemory(); }
+      if(S.projOpen){ closeProject(); }
+      setFuncTab('sess');
+      closeFileView();
+      if(id && !item.classList.contains('cur')){
+        post({action:'switch',id:id});
+      }
+    };
+  }catch(err){
+    console.error('[chat] renderSessions 异常:', err, '| S.sessions=', S.sessions, '| current=', S.current);
+  }
+}
+function deleteConfirm(id){
+  var s=S.sessions.find(function(x){return x.id===id;});
+  var name=s? s.title : '该会话';
+  window.showConfirm({
+    title:'删除会话', okText:'删除', danger:true,
+    message:'将删除会话「'+name+'」及其全部消息，不可恢复。',
+    onOk:function(){ post({action:'del',id:id}); }
+  });
+}
+function renamePrompt(id){
+  var s=S.sessions.find(function(x){return x.id===id;});
+  var curVal = s ? s.title : '';
+  var d=document.createElement('div'); d.className='wb-mask';
+  d.innerHTML='<div class="wb-dialog">'
+    +'<div class="wb-title">重命名会话</div>'
+    +'<input type="text" class="prompt-inp" value="'+esc(curVal)+'" placeholder="输入新名称">'
+    +'<div class="wb-btns">'
+    +'<button type="button" class="btn btn-default" data-c>取消</button>'
+    +'<button type="button" class="btn btn-primary" data-ok>确定</button>'
+    +'</div></div>';
+  document.body.appendChild(d);
+  var inp=d.querySelector('input');
+  inp.focus(); inp.select();
+  function close(){ if(d.parentNode) d.parentNode.removeChild(d); }
+  function ok(){ var v=inp.value.trim(); if(v) post({action:'rename',id:id,title:v}); close(); }
+  d.querySelector('[data-c]').onclick=close;
+  d.querySelector('[data-ok]').onclick=ok;
+  inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); ok(); }
+    if(e.key==='Escape') close(); });
+  d.addEventListener('mousedown',function(e){ if(e.target===d) close(); });
+}
+
+/* ==================== 项目图标常量（V11 批次⑤：左栏双面板共存；选中 = S.projOpen + .funcTab） ==================== */
+var ICON_DIR='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.2h4l1.4 1.6H14v7.2H2z" fill="#FFD580" fill-opacity="0.55"/><path d="M2 4.2h4l1.4 1.6H14v7.2H2z"/></svg>';
+var ICON_TXT='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z" fill="#A6D7FF" fill-opacity="0.35"/><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><path d="M5.7 7.5h4.6M5.7 9.5h4.6M5.7 11.5h3"/></svg>';
+var ICON_IMG='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="#C7E9C0" fill-opacity="0.45"/><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><circle cx="5.5" cy="6" r="1.2"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2.8-2.8 2.2 2.2"/></svg>';
+var ICON_OTHER='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z" fill="#FFB880" fill-opacity="0.35"/><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><path d="M11.4 11.2l-2-3.4-2 3.4z" fill="#F59E0B" stroke="#F59E0B" stroke-linejoin="round"/><path d="M9.4 9.4v.9" stroke="#fff" stroke-width="1.2"/><circle cx="9.4" cy="11.4" r=".45" fill="#fff" stroke="none"/></svg>';
+/* 项目行 chev：右向；选中时 CSS .proj.open .proj-chev{transform:rotate(90deg)} 变下向 */
+var PROJ_CHEV='<svg class="proj-chev" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>';
+/* 项目记录候选行内操作图标（线性 SVG，禁 emoji） */
+var PC_OK='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 5"/></svg>';
+var PC_NO='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+var PC_EDIT='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.3a1.5 1.5 0 0 1 2.1 2.1L5 12.8 2 13.7l.9-3 8.4-8.4z"/></svg>';
+var PC_ARCH='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V2.5M5 5.5 8 2.5l3 3M2.5 10.5v1.8a1.2 1.2 0 0 0 1.2 1.2h8.6a1.2 1.2 0 0 0 1.2-1.2v-1.8"/></svg>';
+var PC_DEL='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M6.5 2.5h3M6.5 7v4.5M9.5 7v4.5M4 4.5l.6 9a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-9"/></svg>';
+var PC_CATS=['修改','重构','顽固BUG','非代码排查','决策','产物'];
+function candDate(d){ d=String(d||''); return d.length>=10?d.slice(5):d; }
+function projMeta(p){
+  // 元信息：vault_dir 路径短显（一行 + 中段折叠），同时让用户确认归属目录
+  // 2026-09-07 档 A：archived 标记"已归档"（独立于 displayed，不影响桌面卡片）
+  var dir=(p.vault_dir||'').replace(/\/+$/,'');
+  var archTag=p.archived?' · 已归档':'';
+  if(!dir) return '编号 '+p.key+archTag;
+  if(dir.length<=60) return dir+archTag;
+  var h=Math.floor((dir.length-30)/2);
+  return dir.slice(0,18)+'…'+dir.slice(h+15,h+30)+'…'+dir.slice(-12)+archTag;
+}
+/* ---- V11 项目域批次⑤：左栏「会话↔项目」功能互斥单选（UI 双面板共存，DOM 互斥高亮） ----
+   S.funcTab==='proj' 表示用户主动选中项目维度（侧栏容器加 .funcTab.proj 后，全局会话行临时不高亮、
+   项目行 .proj.open 高亮）；S.funcTab==='sess' 反之。任何「点全局会话」/「点关联会话」都把 funcTab 切回 'sess'
+   ---- V11.1 扩展：'mem'（记忆库）作为独立维度，会话/项目均不高亮 ---- */
+function setFuncTab(t){
+  S.funcTab=(t==='proj')?'proj':(t==='mem')?'mem':'sess';
+  var sb=document.querySelector('.sidebar');
+  if(!sb) return;
+  sb.classList.remove('funcTab','proj','mem');
+  if(S.funcTab==='proj') sb.classList.add('funcTab','proj');
+  else if(S.funcTab==='mem') sb.classList.add('funcTab','mem');
+  // V11.1 记忆库按钮高亮（独立于项目 chev，与 sb 新增 .sb-mem-tab.cur 一致）
+  var mb=document.getElementById('btnMemLib');
+  if(mb) mb.classList.toggle('cur', S.funcTab==='mem');
+}
+/* ---- V11.1 记忆库嵌入主区（iframe srcdoc；与项目维度互斥，点会话/项目自动关闭） ---- */
+function openMemory(){
+  if(S.memOpen) return;
+  if(S.projOpen){ closeProject(); }
+  closeFileView();
+  S.memOpen=true;
+  var main=document.querySelector('.main');
+  if(main) main.classList.add('has-memview');
+  setFuncTab('mem');
+  post({action:'memory_payload'});
+}
+function closeMemory(){
+  if(!S.memOpen) return;
+  S.memOpen=false;
+  var main=document.querySelector('.main');
+  if(main) main.classList.remove('has-memview');
+  var fr=document.getElementById('memFrame');
+  if(fr){ try{ fr.srcdoc=''; }catch(e){} }
+  setFuncTab('sess');
+}
+window.applyMemoryHtml=function(o){
+  var fr=document.getElementById('memFrame');
+  if(!fr || !o || !o.html) return;
+  fr.srcdoc=o.html;
+};
+window.closeMemory=closeMemory;
+/* 项目工作台中栏：打开/切换/关闭（V11 项目域批次⑤：点项目行 toggle；点关联会话 → closeProject；点全局会话 → closeProject） */
+var PW_KEY=null;
+function openProject(key, force){
+  // force=true 由后端归属会话自动打开（不会清 S.projOpen 不会清 funcTab，仅当 projOpen 已空才 sync）
+  if(!key || !S.projects.some(function(x){return x.key===key;})) return;
+  if(!force && S.projOpen===key){
+    // 用户主动点同一项目 → toggle 关闭中栏
+    closeProject();
+    return;
+  }
+  S.projOpen=key; PW_KEY=key;
+  setFuncTab('proj');
+  var p=S.projects.find(function(x){return x.key===key;});
+  var pw=document.getElementById('pwork');
+  document.getElementById('pwName').textContent=p?p.name:key;
+  document.getElementById('pwKey').textContent=p?('编号 '+p.key):('');
+  pw.hidden=false;
+  // 切换项目时关掉旧文件预览 + 清空文件树 .cur 高亮
+  closeFileView();
+  var tw=document.getElementById('pwTreeWrap');
+  if(tw){ tw.querySelectorAll('.tn-row.cur').forEach(function(n){ n.classList.remove('cur'); }); }
+  if(!S.projData[key]) S.projData[key]={};
+  post({action:'proj_sessions',payload:{key:key}});
+  post({action:'proj_tree',payload:{key:key}});
+  // V11 项目域批次②：一并拉取该项目 L2 记录候选（人审 + 归档区）
+  post({action:'proj_candidates',payload:{key:key}});
+  // 点项目 → 自动切到该项目首条关联会话（让"选项目 = 切到该项目的第一个会话聊天窗口"）
+  S._pendingFirstSwitch=key;
+  renderProjects();
+}
+function closeProject(){
+  S.projOpen=null; PW_KEY=null;
+  S._pendingFirstSwitch=null;
+  var pw=document.getElementById('pwork');
+  if(pw) pw.hidden=true;
+  closeFileView();
+  setFuncTab('sess');
+  renderProjects();
+}
+function refreshProjPanel(key){
+  // 会话列表最新（删除/切换/新建后调用）；树数据不在此刷新（保留展开态）
+  if(key===S.projOpen) post({action:'proj_sessions',payload:{key:key}});
+}
+function renderProjects(){
+  // V11 批次⑤：左栏双面板共存；选中态由 S.projOpen（项目行 + chev 旋转 + open 高亮）+ .funcTab（容器级）共同决定
+  try{
+  var list=document.getElementById('projectList');
+  if(!list){ console.warn('[chat] #projectList 元素不存在'); return; }
+  var cnt=S.projects.length;
+  var cntEl=document.getElementById('projCount');
+  if(cntEl) cntEl.textContent=cnt;
+  if(!cnt){ list.innerHTML='<div class="empty">暂无项目</div>'; return; }
+  var html='';
+  S.projects.forEach(function(p){
+    var meta=projMeta(p);
+    /* 2026-09-07 档 A：侧栏浅灰仅由 archived 触发；displayed 仅控制桌面卡片是否显示 */
+    var archClass=p.archived?' archived':'';
+    var open=(S.projOpen===p.key);
+    html+='<div class="proj'+archClass+(open?' open':'')+'" data-key="'+esc(p.key)+'">'
+      +'<div class="proj-head" title="'+esc(p.name+'（编号 '+p.key+'）')+'">'
+      +PROJ_CHEV
+      +'<div class="p-main">'
+      +'<div class="p-name">'+esc(p.name||p.key)+'</div>'
+      +(meta?'<div class="p-meta">'+esc(meta)+'</div>':'')
+      +'</div>'
+      +'<div class="p-act">'
+      +'<button class="ed" title="编辑" data-key="'+esc(p.key)+'"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.3a1.5 1.5 0 0 1 2.1 2.1L5 12.8 2 13.7l.9-3 8.4-8.4z"/></svg></button>'
+      +'<button class="del" title="归档（侧栏降透明）" data-key="'+esc(p.key)+'"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M6.5 2.5h3M6.5 7v4.5M9.5 7v4.5M4 4.5l.6 9a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-9"/></svg></button>'
+      +'</div></div>'
+      +'</div>';
+  });
+  list.innerHTML=html;
+  list.onclick=projListClick;
+  }catch(err){
+    console.error('[chat] renderProjects 异常:', err, '| S.projects=', S.projects);
+  }
+}
+function projSessHtml(key,d){
+  // 仅渲染会话列表区（标题+「新建」按钮在中栏骨架 #pwSessWrap 之上，避免重复）
+  var h='';
+  if(!d.sessions){ h+='<div class="pb-empty">…</div>'; }
+  else if(!d.sessions.length){ h+='<div class="pb-empty">暂无关联会话，点「新建」发起一个</div>'; }
+  else{
+    d.sessions.slice().reverse().forEach(function(s){
+      h+='<div class="pbs-item'+(s.id===S.current?' cur':'')+'" data-id="'+esc(s.id)+'">'
+        +'<span class="s-dot"></span>'
+        +'<div class="pbs-t" title="'+esc(s.title)+'">'+esc(s.title||'无标题')+'</div>'
+        +'<span class="pbs-meta">'+fmtTime(s.updated_at)+'</span>'
+        +'<button class="pbs-del" title="删除会话" data-id="'+esc(s.id)+'"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M6.5 2.5h3M6.5 7v4.5M9.5 7v4.5M4 4.5l.6 9a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-9"/></svg></button>'
+        +'</div>';
+    });
+  }
+  return h;
+}
+function projTreeHtml(key,d){
+  var h='';
+  if(d.treeErr){ h+='<div class="pb-err">'+esc(d.treeErr)+'</div>'; }
+  else if(d.tree===undefined){ h+='<div class="pb-empty">…</div>'; }
+  else if(!d.tree.length){ h+='<div class="pb-empty">目录为空</div>'; }
+  else{
+    h+='<div class="tree">'+treeHtml(d.tree,'')+'</div>';
+    if(d.trunc){ h+='<div class="tn trunc-note">… 列表过长已截断</div>'; }
+  }
+  return h;
+}
+function renderProjSess(key){
+  // 仅刷新中栏会话列表（不重建树，保留树展开态）
+  if(key!==S.projOpen) return;
+  var d=S.projData[key]||{};
+  var sw=document.getElementById('pwSessWrap');
+  if(sw) sw.innerHTML=projSessHtml(key,d);
+}
+function renderProjTree(key){
+  // 文件树数据刷新：重建前保存展开目录，重建后恢复
+  if(key!==S.projOpen) return;
+  var d=S.projData[key]||{};
+  var tw=document.getElementById('pwTreeWrap');
+  if(!tw) return;
+  var opened={};
+  tw.querySelectorAll('.tn.open').forEach(function(n){
+    var p=n.getAttribute('data-p');
+    if(p){ opened[p]=1; }
+  });
+  tw.innerHTML=projTreeHtml(key,d);
+  if(opened){
+    tw.querySelectorAll('.tn[data-p]').forEach(function(n){
+      if(opened[n.getAttribute('data-p')]) n.classList.add('open');
+    });
+  }
+}
+/* V11 项目域批次②：项目记录候选区（L2）——蒸馏候选 + 人写，人审后归档到项目 md */
+function projCandHtml(key,d){
+  var items=d.cand;
+  if(items===undefined) return '<div class="pb-empty">…</div>';
+  if(!items.length) return '<div class="pb-empty">暂无记录候选；归属本项目的会话每若干轮 / 结束时会蒸馏产出</div>';
+  var h='';
+  items.forEach(function(it){
+    var st=it.status||'candidate';
+    var tag='['+candDate(it.created)+'·'+(it.source||'主Agent')+']'+(it.archived?' 已归档':'');
+    h+='<div class="pc-item st-'+esc(st)+'" data-id="'+esc(it.id)+'">'
+      +'<div class="pc-top"><span class="pc-cat">'+esc(it.category||'修改')+'</span>'
+      +'<span class="pc-src" title="'+esc(tag)+'">'+esc(tag)+'</span></div>'
+      +'<div class="pc-txt">'+esc(it.text||'')+'</div>'
+      +'<div class="pc-act">'
+      +'<button class="pc-ok" title="确认（人审通过）">'+PC_OK+'</button>'
+      +'<button class="pc-no" title="忽略（后续同类不再产出）">'+PC_NO+'</button>'
+      +'<button class="pc-ed" title="编辑文本 / 分类">'+PC_EDIT+'</button>'
+      +'<button class="pc-arc" title="归档到项目文件（只追加）">'+PC_ARCH+'</button>'
+      +'<button class="pc-del" title="删除">'+PC_DEL+'</button>'
+      +'</div></div>';
+  });
+  return h;
+}
+function renderProjCand(key){
+  if(key!==S.projOpen) return;
+  var d=S.projData[key]||{};
+  var cw=document.getElementById('pwCandWrap');
+  if(cw) cw.innerHTML=projCandHtml(key,d);
+}
+/* 新增 / 编辑项目记录（item 为空 = 新增，人写直接 confirmed） */
+function projectCandDialog(key, item){
+  var isNew=!item;
+  var cur=isNew?'修改':(item.category||'修改');
+  var opts=PC_CATS.map(function(c){
+    return '<label class="pc-radio"><input type="radio" name="pccat" value="'+esc(c)+'"'
+      +(c===cur?' checked':'')+'><span>'+esc(c)+'</span></label>';
+  }).join('');
+  var d=document.createElement('div'); d.className='wb-mask';
+  d.innerHTML='<div class="wb-dialog">'
+    +'<div class="wb-title">'+(isNew?'新增项目记录':'编辑项目记录')+'</div>'
+    +'<div class="wb-form">'
+    +'<div class="wb-row"><label>分类</label><div class="pc-radios">'+opts+'</div></div>'
+    +'<div class="wb-row wb-row-ta"><label>记录</label><textarea class="prompt-inp" data-f="text" rows="3"'
+    +' placeholder="一句话：这个项目发生了什么变更 / 决策 / 产物">'+esc(isNew?'':(item.text||''))+'</textarea></div>'
+    +'<div class="wb-hint">人写的记录直接是「已确认」，可随后归档到项目 md（只追加、不改写）</div>'
+    +'</div>'
+    +'<div class="wb-btns">'
+    +'<button type="button" class="btn btn-default" data-c>取消</button>'
+    +'<button type="button" class="btn btn-primary" data-ok>保存</button>'
+    +'</div></div>';
+  document.body.appendChild(d);
+  var ta=d.querySelector('[data-f="text"]'); if(ta) ta.focus();
+  function close(){ if(d.parentNode) d.parentNode.removeChild(d); }
+  function ok(){
+    var text=(d.querySelector('[data-f="text"]').value||'').trim();
+    var sel=d.querySelector('input[name=pccat]:checked');
+    var cat=sel?sel.value:'修改';
+    if(!text){ showToast('记录内容不能为空', true); return; }
+    if(isNew) post({action:'proj_candidate_add',payload:{key:key,text:text,category:cat}});
+    else post({action:'proj_candidate_update',payload:{key:key,id:item.id,text:text,category:cat}});
+    close();
+  }
+  d.querySelector('[data-c]').onclick=close;
+  d.querySelector('[data-ok]').onclick=ok;
+  d.addEventListener('keydown',function(e){
+    if(e.key==='Escape') close();
+    if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){ e.preventDefault(); ok(); }
+  });
+  d.addEventListener('mousedown',function(e){ if(e.target===d) close(); });
+}
+function treeHtml(nodes,base){
+  var h='';
+  nodes.forEach(function(n){
+    var k=n.k;
+    if(k==='dir'){
+      h+='<div class="tn" data-p="'+esc(n.p)+'" data-k="dir">'
+        +'<div class="tn-row">'+ICON_DIR+'<span class="tr-name">'+esc(n.n)+'</span>'
+        +(n.trunc?'<span class="tr-tip">…</span>':'')+'</div>'
+        +(n.c&&n.c.length?'<div class="tn-children">'+treeHtml(n.c,'')+'</div>':'')
+        +'</div>';
+    }else if(k==='txt'||k==='img'||k==='other'){
+      var icon=k==='txt'?ICON_TXT:(k==='img'?ICON_IMG:ICON_OTHER);
+      var tip=k==='other'?'暂不支持预览':'';
+      h+='<div class="tn" data-p="'+esc(n.p)+'" data-k="'+k+'">'
+        +'<div class="tn-row k-'+k+'">'+icon+'<span class="tr-name" title="'+esc(n.p)+'">'+esc(n.n)+'</span>'
+        +(tip?'<span class="tr-tip">'+tip+'</span>':'')+'</div></div>';
+    }
+  });
+  return h;
+}
+function projListClick(e){
+  // V11 批次⑤：项目行点击 = toggle 中栏（同 key 再点 → 关闭）；编辑/软删冒泡优先
+  var head=e.target.closest('.proj-head');
+  if(!head) return;
+  var pk=head.parentNode.getAttribute('data-key');
+  if(!pk) return;
+  if(e.target.closest('.ed')){ projectEditDialog(pk); return; }
+  if(e.target.closest('.del')){ projectRemoveConfirm(pk); return; }
+  // V11.1：点项目 = 选项目维度，关掉记忆库（独立维度互斥）
+  if(S.memOpen){ closeMemory(); }
+  // 行主体 = toggle 选中该项目（同样 openProject 内处理 close 分支）
+  openProject(pk, false);
+}
+/* 中栏工作台事件（#pwork 内委托） */
+function pwListClick(e){
+  var key=S.projOpen; if(!key) return;
+  if(e.target.closest('#pwEdit')){ projectEditDialog(key); return; }
+  if(e.target.closest('#pwHide')){ projectRemoveConfirm(key); return; }
+  if(e.target.closest('#pwNewSess')){ post({action:'proj_new_session',payload:{key:key}}); return; }
+  // V11 项目域批次②：手动新增项目记录（人写即确认）
+  if(e.target.closest('#pwCandAdd')){ projectCandDialog(key, null); return; }
+  // 项目记录候选行（确认 / 忽略 / 编辑 / 归档 / 删除）
+  var pc=e.target.closest('.pc-item');
+  if(pc){
+    var cid=pc.getAttribute('data-id')||'';
+    var list=(S.projData[key]&&S.projData[key].cand)||[];
+    var it=null;
+    for(var qi=0;qi<list.length;qi++){ if(list[qi].id===cid){ it=list[qi]; break; } }
+    if(e.target.closest('.pc-ok')){
+      post({action:'proj_candidate_confirm',payload:{key:key,id:cid}}); return;
+    }
+    if(e.target.closest('.pc-no')){
+      post({action:'proj_candidate_reject',payload:{key:key,id:cid}}); return;
+    }
+    if(e.target.closest('.pc-ed')){
+      if(it) projectCandDialog(key, it);
+      return;
+    }
+    if(e.target.closest('.pc-arc')){
+      var nf=(S.projData[key]&&S.projData[key].notesFile)||'';
+      if(!nf){ showToast('请先在「编辑项目」里填写归档文件', true); return; }
+      window.showConfirm({
+        title:'归档到项目文件', okText:'归档',
+        message:'将把这条记录追加写入「'+nf+'」（只追加、不改写已有内容）。',
+        onOk:function(){ post({action:'proj_candidate_archive',payload:{key:key,id:cid}}); }
+      });
+      return;
+    }
+    if(e.target.closest('.pc-del')){
+      var tx=it?(it.text||''):'';
+      window.showConfirm({
+        title:'删除记录', okText:'删除', danger:true,
+        message:'将删除项目记录「'+(tx.length>30?tx.slice(0,30)+'…':tx)+'」，不可恢复。',
+        onOk:function(){ post({action:'proj_candidate_remove',payload:{key:key,id:cid}}); }
+      });
+      return;
+    }
+    return;
+  }
+  var pb=e.target.closest('.pbs-item');
+  if(pb){
+    var sid=pb.getAttribute('data-id');
+    if(e.target.closest('.pbs-del')){
+      var s=(S.projData[key]&&S.projData[key].sessions||[]).find(function(x){return x.id===sid;});
+      window.showConfirm({
+        title:'删除会话', okText:'删除', danger:true,
+        message:'将删除项目会话「'+(s?s.title:'该会话')+'」及其全部消息，不可恢复。',
+        onOk:function(){ post({action:'del',id:sid}); }
+      });
+      return;
+    }
+    if(sid!==S.current){
+      // V11 批次⑤：点关联会话 = 选会话维度（互斥单选：关闭中栏 + funcTab=sess）
+      // 主区切到该会话聊天窗口；关掉任何打开的文件预览，回到聊天视图
+      setFuncTab('sess');
+      closeFileView();
+      post({action:'switch',id:sid});
+    }
+    return;
+  }
+  var trow=e.target.closest('.tn-row');
+  if(trow){
+    var tn=trow.parentNode; if(!tn) return;
+    var k=tn.getAttribute('data-k'); var p=tn.getAttribute('data-p');
+    if(k==='dir'){
+      if(tn.classList.contains('open')){ tn.classList.remove('open'); }
+      else { tn.classList.add('open'); }
+      return;
+    }
+    if(k==='other'){ showToast('该类型暂不支持内联预览', true); return; }
+    // V11 批次③：txt/img 选中态高亮（蓝色文字 + 浅蓝底色）
+    var tw=document.getElementById('pwTreeWrap');
+    if(tw){ tw.querySelectorAll('.tn-row.cur').forEach(function(n){ n.classList.remove('cur'); }); }
+    trow.classList.add('cur');
+    post({action:'proj_read',payload:{key:key,path:p}});
+  }
+}
+/* ---- 文件预览（右侧打开 md/文本；proj_read 回包后渲染） ---- */
+function openFileView(path, content){
+  document.getElementById('fvPath').textContent=path;
+  var body=document.getElementById('fvBody');
+  if(!content){ body.innerHTML='<div class="md-empty">（空文件）</div>'; }
+  else if(path && /\.(md|markdown)$/i.test(path)){ body.innerHTML=mdToHtml(content); }
+  else{ body.innerHTML='<pre>'+esc(content)+'</pre>'; }
+  var fv=document.getElementById('fileView');
+  fv.classList.add('show');
+  body.scrollTop=0;
+}
+function closeFileView(){
+  document.getElementById('fileView').classList.remove('show');
+}
+function mdToHtml(src){
+  src=String(src==null?'':src).replace(/\r\n?/g,'\n');
+  var blocks=[];
+  src=src.replace(/```([\w+-]*)[ \t]*\n?([\s\S]*?)```/g,function(m,l,code){
+    blocks.push('<pre><code>'+esc(code.replace(/\n+$/,''))+'</code></pre>');
+    return '\u0000B'+(blocks.length-1)+'\u0000';
+  });
+  function inline(t){
+    t=esc(t);
+    t=t.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+    t=t.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>');
+    t=t.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1<em>$2</em>');
+    t=t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return t;
+  }
+  function tds(L){
+    var a=L.trim();
+    if(a.charAt(0)==='|') a=a.slice(1);
+    if(a.charAt(a.length-1)==='|') a=a.slice(0,-1);
+    return a.split('|').map(function(x){return x.trim();});
+  }
+  var lines=src.split('\n'), out=[], i=0;
+  while(i<lines.length){
+    var L=lines[i];
+    if(/^\u0000B\d+\u0000$/.test(L)){ out.push(blocks[Number(L.replace(/\D/g,''))]); i++; continue; }
+    if(!L.trim()){ i++; continue; }
+    var m;
+    if(/^#{1,3}[ \t]/.test(L)){ m=L.match(/^#{1,3}/)[0]; out.push('<h'+m.length+'>'+inline(L.slice(m.length).replace(/^[ \t]+/,'').replace(/[ \t]+#*[ \t]*$/,''))+'</h'+m.length+'>'); i++; continue; }
+    if(/^>[ \t]?/.test(L)){ var q=[]; while(i<lines.length && /^>[ \t]?/.test(lines[i])){ q.push(inline(lines[i].replace(/^>[ \t]?/,''))); i++; } out.push('<blockquote>'+q.join('<br>')+'</blockquote>'); continue; }
+    if(/^-{3,}$/.test(L.trim())){ out.push('<hr>'); i++; continue; }
+    if(/^[ \t]*[-*][ \t]+/.test(L)){ var ul=[]; while(i<lines.length && /^[ \t]*[-*][ \t]+/.test(lines[i])){ ul.push('<li>'+inline(lines[i].replace(/^[ \t]*[-*][ \t]+/,''))+'</li>'); i++; } out.push('<ul>'+ul.join('')+'</ul>'); continue; }
+    if(/^[ \t]*\d+[.)][ \t]+/.test(L)){ var ol=[]; while(i<lines.length && /^[ \t]*\d+[.)][ \t]+/.test(lines[i])){ ol.push('<li>'+inline(lines[i].replace(/^[ \t]*\d+[.)][ \t]+/,''))+'</li>'); i++; } out.push('<ol>'+ol.join('')+'</ol>'); continue; }
+    if(/^\s*\|.*\|\s*$/.test(L) && i+1<lines.length && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1]) && lines[i+1].indexOf('-')>=0){
+      var hdr=tds(L); i+=2;
+      var rows=[];
+      while(i<lines.length && /^\s*\|.*\|\s*$/.test(lines[i])){ rows.push('<tr>'+tds(lines[i]).map(function(x){return '<td>'+inline(x)+'</td>';}).join('')+'</tr>'); i++; }
+      out.push('<table><thead><tr>'+hdr.map(function(x){return '<th>'+inline(x)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>');
+      continue;
+    }
+    var para=[]; var j=i;
+    while(j<lines.length && lines[j].trim()
+      && !/^(#{1,3}[ \t]|>[ \t]?|-{3,}$|[ \t]*[-*][ \t]+|[ \t]*\d+[.)][ \t]+)/.test(lines[j])
+      && !/^\u0000B\d+\u0000$/.test(lines[j])){ para.push(lines[j]); j++; }
+    if(para.length){ out.push('<p>'+para.map(inline).join('<br>')+'</p>'); i=j; continue; }
+    out.push('<p>'+inline(L)+'</p>'); i++;
+  }
+  return out.join('\n');
+}
+function projectEditDialog(key, preset){
+  // preset 可选：用于"新建"时预填
+  var isNew=!key;
+  var p = isNew ? (preset || {}) : (S.projects.find(function(x){return x.key===key;}) || {});
+  var d=document.createElement('div'); d.className='wb-mask';
+  d.innerHTML='<div class="wb-dialog wb-dialog-wide">'
+    +'<div class="wb-title">'+(isNew?'新建项目':'编辑项目')+'</div>'
+    +'<div class="wb-form">'
+    +'<div class="wb-row"><label>名称</label><input type="text" class="prompt-inp" data-f="name" value="'+esc(p.name||'')+'" placeholder="人读名（必填）"></div>'
+    +'<div class="wb-row"><label>vault 目录</label><input type="text" class="prompt-inp" data-f="vault_dir" value="'+esc(p.vault_dir||'')+'" placeholder="可选：Obsidian 资料目录"></div>'
+    +'<div class="wb-row"><label>归档文件</label><input type="text" class="prompt-inp" data-f="notes_file" value="'+esc(p.notes_file||'')+'" placeholder="可选：vault 内该项目独立 md 路径"></div>'
+    +'<div class="wb-row wb-row-toggle"><label>桌面显示</label><label class="switch"><input type="checkbox" data-f="displayed"'+((isNew?(preset && preset.displayed!==false):p.displayed)?' checked':'')+'><span class="sw-track"></span><span class="sw-label">在宠物桌面卡片显示该项目</span></label></div>'
+    +'<div class="wb-row wb-row-toggle"><label>归档</label><label class="switch"><input type="checkbox" data-f="archived"'+(p.archived?' checked':'')+'><span class="sw-track"></span><span class="sw-label">侧栏降透明标记为「已归档」</span></label></div>'
+    +'<div class="wb-hint">系统自动分配编号（p0001…），无需填写、创建后不可改</div>'
+    +'</div>'
+    +'<div class="wb-btns">'
+    +'<button type="button" class="btn btn-default" data-c>取消</button>'
+    +'<button type="button" class="btn btn-primary" data-ok>保存</button>'
+    +'</div></div>';
+  document.body.appendChild(d);
+  var inp=d.querySelector('[data-f="name"]'); inp.select();
+  function close(){ if(d.parentNode) d.parentNode.removeChild(d); }
+  function ok(){
+    var payload={};
+    payload.name=(d.querySelector('[data-f="name"]').value||'').trim();
+    payload.vault_dir=(d.querySelector('[data-f="vault_dir"]').value||'').trim();
+    payload.notes_file=(d.querySelector('[data-f="notes_file"]').value||'').trim();
+    payload.displayed=d.querySelector('[data-f="displayed"]').checked;
+    payload.archived=d.querySelector('[data-f="archived"]').checked;
+    if(!payload.name){ showToast('名称必填', true); return; }
+    if(isNew){ post({action:'proj_add', payload:payload}); }
+    else { payload.key=key; post({action:'proj_update', payload:payload}); }
+    close();
+  }
+  d.querySelector('[data-c]').onclick=close;
+  d.querySelector('[data-ok]').onclick=ok;
+  d.addEventListener('keydown',function(e){
+    if(e.key==='Enter' && e.target.tagName!=='TEXTAREA'){ e.preventDefault(); ok(); }
+    if(e.key==='Escape') close();
+  });
+  d.addEventListener('mousedown',function(e){ if(e.target===d) close(); });
+}
+function projectRemoveConfirm(key){
+  var p=S.projects.find(function(x){return x.key===key;});
+  var name=p?p.name:key;
+  window.showConfirm({
+    title:'归档项目', okText:'归档', danger:true,
+    message:'将把「'+name+'」标记为已归档（侧栏降透明；数据保留，可在编辑中恢复）。',
+    onOk:function(){ post({action:'proj_remove', payload:{key:key}}); }
+  });
+}
+/* V11 批次⑤：「新建项目」按钮 = 顶层 addEventListener（DOM 不被 innerHTML 重写，永久有效） */
+document.getElementById('btnProjNew').addEventListener('click', function(){
+  projectEditDialog(null, {displayed:true});
+});
+/* V11.1 记忆库入口（侧栏底部；点击 → 嵌入主区；再点 → 关闭） */
+document.getElementById('btnMemLib').addEventListener('click', function(){
+  if(S.memOpen){ closeMemory(); } else { openMemory(); }
+});
+/* V11.1 记忆库关闭按钮（memview-bar 右上角 ✕） */
+document.getElementById('memViewClose').addEventListener('click', closeMemory);
+/* 中栏工作台事件委托（#pwork 内：编辑/软删/新建会话/切换/删除/文件树） */
+document.getElementById('pwork').addEventListener('click', pwListClick);
+/* 文件预览层：关闭按钮 */
+document.getElementById('fvClose').addEventListener('click', closeFileView);
+/* Esc 也可关闭预览（聊天 Esc 有其它用途，这里仅当预览开着时生效） */
+document.addEventListener('keydown', function(e){
+  if(e.key==='Escape'){
+    var fv=document.getElementById('fileView');
+    if(fv.classList.contains('show')){ closeFileView(); e.stopPropagation(); return; }
+    if(S.memOpen){ closeMemory(); e.stopPropagation(); }
+  }
+}, true);
+
+/* ==================== 渲染：消息区 ==================== */
+function statusText(st){
+  if(st==='processing') return {t:'处理中…',dot:'run'};
+  if(st==='streaming') return {t:'',dot:'run'};
+  if(st==='failed') return {t:'执行失败',dot:'fail'};
+  return {t:'',dot:''};
+}
+function chevronSvg(){
+  return '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
+}
+/* 工具调用卡片：线性 SVG 工具图标（禁用 emoji） */
+function toolSvg(){
+  return '<svg class="tool-ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 4.2a1 1 0 0 0 0 1.4l1.1 1.1a1 1 0 0 0 1.4 0l2.5-2.5a4 4 0 0 1-5.3 5.3l-4.6 4.6a1.4 1.4 0 0 1-2-2l4.6-4.6A4 4 0 0 1 11 1.8L8.5 4.3z"/></svg>';
+}
+/* JSON 自动格式化：首字符为 { 或 [ 才尝试 parse+stringify，否则安全回退原文 */
+function tryFormatJson(s){
+  if(s == null) return null;
+  var str = String(s).trim();
+  if(!str) return null;
+  var c = str.charAt(0);
+  if(c !== '{' && c !== '[') return null;
+  try { return JSON.stringify(JSON.parse(str), null, 2); } catch(e){ return null; }
+}
+function toolCardsHtml(m){
+  var calls = m.tool_calls || [];
+  if(!calls.length) return '';
+  var h = '<div class="tool-cards">';
+  calls.forEach(function(tc){
+    var ok = !!tc.success;
+    var name = tc.tool_name || '未知工具';
+    var params = tc.parameters;
+    var resp = tc.raw_response;
+    var err = tc.error;
+    var cls = ok ? 'ok' : 'fail';
+    var statusText = ok ? '✓ 成功' : '✗ 失败';
+    // 头部：chev(折叠) + 工具 icon + 工具名（左侧折叠区）+ 右侧成功/失败徽章。状态徽章用绿/红区分。
+    var card = '<div class="tool-card ' + cls + ' collapsed">'
+      + '<div class="tc-head">'
+      +   '<svg class="chev" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>'
+      +   toolSvg()
+      +   '<span class="tc-name">调用 ' + esc(name) + '</span>'
+      +   '<span class="tc-status ' + cls + '">' + statusText + '</span>'
+      + '</div>';
+    var meta = [];
+    if(tc.call_time) meta.push('调用时刻 ' + tc.call_time);
+    if(tc.duration_ms != null) meta.push('耗时 ' + Math.round(tc.duration_ms) + ' ms');
+    if(meta.length){ card += '<div class="tc-meta">' + meta.map(esc).join(' · ') + '</div>'; }
+    if(!ok && err){ card += '<div class="tc-err">失败原因：' + esc(err) + '</div>'; }
+
+    // 展开区：完整参数 + 返回结果 + 错误详情（结构化展示，可滚动复制）
+    var detail = '<div class="tc-detail">'
+      + '<div class="t-sec">参数</div>';
+    if(params == null || (typeof params === 'object' && Object.keys(params).length === 0)){
+      detail += '<pre>(无参数)</pre>';
+    } else if(typeof params === 'string'){
+      detail += '<pre>' + esc(tryFormatJson(params) || params) + '</pre>';
+    } else {
+      detail += '<pre>' + esc(JSON.stringify(params, null, 2)) + '</pre>';
+    }
+    detail += '<div class="t-sec">返回结果</div>';
+    if(resp == null || resp === ''){
+      detail += '<pre>(无返回值)</pre>';
+    } else {
+      var respStr = String(resp);
+      detail += '<pre>' + esc(tryFormatJson(respStr) || respStr) + '</pre>';
+    }
+    if(!ok && err){
+      detail += '<div class="t-sec">错误详情</div>';
+      detail += '<pre class="t-err-pre">' + esc(String(err)) + '</pre>';
+    }
+    detail += '</div>';
+    card += detail;
+    card += '</div>';
+    h += card;
+  });
+  h += '</div>';
+  return h;
+}
+function imgGrid(imgs){
+  if(!imgs || !imgs.length) return '';
+  var h='<div class="imgs">';
+  imgs.forEach(function(im){
+    if(im.url){
+      // 大图用 data-path + 委托（esc 只转义 HTML，路径含 ' 时内联 onclick 会注入）
+      h+='<img src="'+im.url+'" alt="" loading="lazy" class="zoom" data-path="'+esc(im.path||'')+'">';
+    }
+    else{ h+='<img src="" alt="图片缺失" style="opacity:.25">'; }
+  });
+  return h+'</div>';
+}
+function bubbleContent(m){
+  var c=m.content||'';
+  var onlyImg = (c==='[图片]');
+  var html='';
+  if(onlyImg){ html+='<div class="img-only-text">[图片]</div>'; }
+  else{ html+='<div class="bub '+(m.role==='user'?'user-bub':'ai-bub')+'">'+esc(c)
+      +(m.status==='streaming'?'<span class="caret"></span>':'')+'</div>'; }
+  return html;
+}
+function msgHtml(m){
+  var isUser=(m.role==='user');
+  var av=S.pet.userAvatar;
+  var avatarHtml='<img class="m-avatar" src="'+(isUser?(av||''):(S.pet.avatar||''))+'" alt="">';
+  var st=statusText(m.status);
+  var stHtml='';
+  if(!isUser && (m.agent_name || st.t)){
+    stHtml='<div class="m-status">'
+      +'<span class="st-dot '+(st.dot||'')+'" style="'+(!st.dot?'display:none':'')+'"></span>'
+      +'<span>'+esc(m.agent_name||'')+(st.t?' · '+esc(st.t):'')+'</span></div>';
+  }
+  var reasonHtml='';
+  if(!isUser && S.showReasoning && m.reasoning){
+    var folded=(m.reasoning_expanded===false);
+    reasonHtml='<div class="reason'+(folded?' collapsed':'')+'" data-i="'+m.i+'">'
+      +'<div class="reason-h" onclick="toggleReason(event)">'+chevronSvg()
+      +'<span>思考过程</span></div>'
+      +'<div class="reason-b">'+esc(m.reasoning)+'</div></div>';
+  }
+  var imgsHtml=imgGrid(m.images);
+  if(isUser){
+    return '<div class="msg user" data-i="'+m.i+'">'
+      +'<div class="user-body">'+stHtml+imgsHtml+bubbleContent(m)+'</div>'
+      +avatarHtml+'</div>';
+  }
+  var toolHtml=(S.showToolCalls!==false)?toolCardsHtml(m):'';
+  return '<div class="msg ai" data-i="'+m.i+'">'+avatarHtml
+    +'<div class="ai-body">'+stHtml+reasonHtml+toolHtml+imgsHtml+bubbleContent(m)+'</div></div>';
+}
+function isNearBottom(){
+  return (msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight) < 60;
+}
+function scrollBottom(){ msgsEl.scrollTop = msgsEl.scrollHeight; }
+function renderMsgs(keepScroll){
+  var prevH=msgsEl.scrollHeight, prevTop=msgsEl.scrollTop, atBottom=isNearBottom();
+  var wrap=document.createElement('div');
+  if(!S.messages.length){
+    wrap.innerHTML='<div class="empty-tip">和 '+esc(S.pet.name)+' 聊点什么吧…</div>';
+  } else {
+    var h='';
+    S.messages.forEach(function(m){ h+=msgHtml(m); });
+    wrap.innerHTML=h;
+  }
+  msgsEl.innerHTML=wrap.innerHTML;
+  if(keepScroll && !atBottom){
+    // 前插更早消息：保持视口锚定在旧内容顶部
+    msgsEl.scrollTop = msgsEl.scrollHeight - prevH + prevTop;
+  } else if(atBottom || !keepScroll){ scrollBottom(); }
+  if(!S.messages.length){ scrollBottom(); }
+}
+function upsertMsg(i, msg){
+  msg.i=i;
+  var idx=S.messages.findIndex(function(m){return m.i===i;});
+  if(idx>=0){ S.messages[idx]=msg; }
+  else if(!S.messages.length || i>S.messages[S.messages.length-1].i){
+    if(!S.messages.length || i===S.messages[S.messages.length-1].i+1){
+      S.messages.push(msg);   // 追加（新消息）
+      var wrap=document.createElement('div');
+      wrap.innerHTML=msgHtml(msg);
+      var node=wrap.firstChild;
+      msgsEl.appendChild(node);
+      // 移除空态提示
+      var empty=msgsEl.querySelector('.empty-tip');
+      if(empty) empty.remove();
+      if(isNearBottom()) scrollBottom();
+      return;
+    }
+    return; // 断裂（窗口外），等 full
+  } else { return; } // i 在前端窗口之前（历史流式不可能）
+  // 替换单条 DOM
+  var el=msgsEl.querySelector('.msg[data-i="'+i+'"]');
+  if(el){
+    var wrap2=document.createElement('div');
+    wrap2.innerHTML=msgHtml(msg);
+    var node2=wrap2.firstChild;
+    el.replaceWith(node2);
+    if(isNearBottom()) scrollBottom();
+  }
+}
+function toggleReason(ev){
+  var r=ev.currentTarget.parentNode;
+  var i=parseInt(r.getAttribute('data-i'),10);
+  var collapsed=r.classList.contains('collapsed');
+  if(collapsed){ r.classList.remove('collapsed'); post({action:'toggle_reasoning',i:i,expanded:true}); }
+  else{ r.classList.add('collapsed'); post({action:'toggle_reasoning',i:i,expanded:false}); }
+}
+/* 大图 */
+function showLightbox(url){
+  if(!url){ showToast('图片文件不存在',true); return; }
+  var lb=document.getElementById('lightbox');
+  lb.innerHTML='<img src="'+url+'">';
+  lb.style.display='flex';
+}
+function hideLightbox(){ var lb=document.getElementById('lightbox'); lb.style.display='none'; lb.innerHTML=''; }
+document.getElementById('lightbox').onclick=hideLightbox;
+
+/* ==================== 渲染：命令条 ==================== */
+function renderCmdbar(){
+  var bar=document.getElementById('cmdbar');
+  var api=S.commands.api||[], sk=S.commands.skill||[];
+  var total = api.length + sk.length;
+  var h='';
+  h+='<button type="button" class="btn-cmd-more" id="btnCmdMore" title="点击查看所有可触发命令('+total+' 个)">'
+    +'<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>'
+    +'<span>命令'+(total?(' · '+total):'')+'</span>'
+    +'</button>';
+  h+='<span style="flex:1"></span>';
+  h+='<div class="cmd-actions">'
+    +'<button type="button" class="chip img-btn" id="btnImg">'+svgImg()+'<span id="imgBtnTxt">图片</span></button>'
+    +'</div>';
+  bar.innerHTML=h;
+  var btnMore=document.getElementById('btnCmdMore');
+  btnMore.onclick=function(e){ e.stopPropagation(); toggleCmdPopover(); };
+  var btn=document.getElementById('btnImg');
+  btn.onclick=function(){ post({action:'pick_img'}); };
+  var sw=document.getElementById('topSw');
+  if(sw){ sw.checked = !!S.showReasoning; }
+  if(sw){ sw.onchange=function(){ S.showReasoning=sw.checked; post({action:'set_reasoning',on:sw.checked}); }; }
+  var tsw=document.getElementById('topToolSw');
+  if(tsw){ tsw.checked = (S.showToolCalls!==false); }
+  if(tsw){ tsw.onchange=function(){ S.showToolCalls=tsw.checked; post({action:'set_tool_calls',on:tsw.checked}); }; }
+  updateImgBtn();
+}
+
+/* ============ 输入框 ⌘V/⌃V 粘贴（本页专属，复制由全局脚本接管） ============ */
+var _toastTimer=null;
+function showToast(text,isError){
+  var el=document.getElementById('toast');
+  if(!el) return;
+  el.textContent=text; el.className='toast show'+(isError?' error':'');
+  if(_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(function(){ el.classList.remove('show'); },1600);
+}
+/* 复制（⌘C/⌃C 选中任意文本）已统一由 web_pages/base.py 注入的全局 copy_helper 接管，
+   覆盖所有 Web 页面（含本页 .msgs、审计日志详情弹层等），本页不再重复实现。 */
+document.addEventListener('keydown',function(e){
+  if(e.isComposing) return;
+  if(!(e.metaKey||e.ctrlKey)) return;
+  var k=(e.key||'').toLowerCase();
+  if(k==='v' && (e.metaKey||e.ctrlKey) && !e.altKey){
+    /* App 无 Edit 主菜单 → ⌘V 原生路由不可靠，焦点在输入框时由本页接管读板回填 */
+    if(e.target && e.target.id==='inputBox'){ e.preventDefault(); readClipboardToInput(); }
+    return;
+  }
+  /* c（复制）交由全局 copy_helper 处理；本页不重复处理 */
+});
+/* Ctrl+V 粘贴兜底：优先 Web Clipboard API，失败回退 native NSPasteboard 读板 */
+function readClipboardToInput(){
+  function nativeRead(){
+    try{ post({action:'read_clipboard'}); }
+    catch(e){ showToast('粘贴失败',true); }
+  }
+  try{
+    if(navigator.clipboard && navigator.clipboard.readText){
+      navigator.clipboard.readText().then(function(t){
+        if(t){ insertAtCaret(ta, t); }
+        else{ nativeRead(); }  // 空/非文本剪贴板 → native 二次确认（可能贴的是图片）
+      }).catch(function(){ nativeRead(); });
+      return;
+    }
+  }catch(e){}
+  nativeRead();
+}
+/* 文本插入输入框光标处（替换选中区），与系统粘贴语义一致 */
+function insertAtCaret(el,text){
+  if(!el || !text) return;
+  el.focus();
+  var s=(el.selectionStart!=null)?el.selectionStart:el.value.length;
+  var e2=(el.selectionEnd!=null)?el.selectionEnd:s;
+  try{ el.setRangeText(text, s, e2, 'end'); }
+  catch(err){
+    el.value=el.value.slice(0,s)+text+el.value.slice(e2);
+    try{ el.selectionStart=el.selectionEnd=s+text.length; }catch(e){}
+  }
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+}
+/* ---------------- 命令 popover ---------------- */
+function cmdItemHtml(c){
+  return '<button type="button" class="cp-item" data-trig="'+esc(c.trigger||'')+'">'
+    +'<span class="cp-label">'+esc(c.label||c.trigger||'')+'</span>'
+    +'<span class="cp-trigger">'+esc(c.usage||c.trigger||'')+'</span>'
+    +'</button>';
+}
+function buildCmdPopover(){
+  var p=document.getElementById('cmdPopover');
+  if(!p) return;
+  var api=S.commands.api||[], sk=S.commands.skill||[];
+  if(!api.length && !sk.length){
+    p.innerHTML='<div class="cp-empty">暂无命令——前往「聊天快捷入口」或「本地技能」配置</div>';
+    return;
+  }
+  var h='';
+  if(api.length){
+    h+='<div class="cp-section">'
+      +'<div class="cp-title">API 工具 ('+api.length+')</div>'
+      + api.map(cmdItemHtml).join('')
+      +'</div>';
+  }
+  if(sk.length){
+    h+='<div class="cp-section">'
+      +'<div class="cp-title">本地技能 ('+sk.length+')</div>'
+      + sk.map(cmdItemHtml).join('')
+      +'</div>';
+  }
+  p.innerHTML=h;
+  p.onclick=function(e){
+    var item=e.target.closest('.cp-item');
+    if(!item) return;
+    var trig=item.getAttribute('data-trig');
+    if(trig){ insertTrigger(trig); closeCmdPopover(); }
+  };
+}
+function positionCmdPopover(){
+  var p=document.getElementById('cmdPopover');
+  var trig=document.getElementById('btnCmdMore');
+  if(!p || !trig) return;
+  var r=trig.getBoundingClientRect();
+  var vh=window.innerHeight;
+  var vw=window.innerWidth;
+  // 测实际高度（已应用 max-height + overflow-y:auto）
+  var popH=p.offsetHeight;
+  var popW=p.offsetWidth || 270;
+  var top;
+  if(r.bottom + 6 + popH <= vh - 8){
+    // 下方空间够
+    top = r.bottom + 6;
+  } else if(r.top - 6 - popH >= 8){
+    // 下方不够但上方够 → 向上翻转
+    top = r.top - popH - 6;
+  } else {
+    // 上下都不够 → 贴顶(8px)，由 max-height + overflow 内部滚动
+    top = 8;
+  }
+  // 右侧越界则左移
+  var left = r.left;
+  if(left + popW > vw - 8){ left = Math.max(8, vw - popW - 8); }
+  p.style.top = top + 'px';
+  p.style.left = left + 'px';
+}
+function toggleCmdPopover(){
+  var p=document.getElementById('cmdPopover');
+  var trig=document.getElementById('btnCmdMore');
+  if(!p || !trig) return;
+  var open=!isCmdPopoverOpen();
+  if(open){
+    buildCmdPopover();
+    p.style.display='block';
+    trig.classList.add('open');
+    positionCmdPopover();
+  }else{
+    closeCmdPopover();
+  }
+}
+function isCmdPopoverOpen(){
+  var p=document.getElementById('cmdPopover');
+  return p && p.style.display!=='none';
+}
+function closeCmdPopover(){
+  var p=document.getElementById('cmdPopover');
+  var trig=document.getElementById('btnCmdMore');
+  if(p){ p.style.display='none'; }
+  if(trig){ trig.classList.remove('open'); }
+}
+function ensureCmdPopoverCloseListener(){
+  if(window.__cmdPopBound) return;
+  window.__cmdPopBound=true;
+  document.addEventListener('click',function(e){
+    if(!isCmdPopoverOpen()) return;
+    var p=document.getElementById('cmdPopover');
+    var trig=document.getElementById('btnCmdMore');
+    if(p && (p.contains(e.target) || (trig && trig.contains(e.target)))) return;
+    closeCmdPopover();
+  });
+  document.addEventListener('keydown',function(e){
+    if(isCmdPopoverOpen() && e.key==='Escape'){ closeCmdPopover(); }
+  });
+  window.addEventListener('resize',function(){
+    if(isCmdPopoverOpen()) closeCmdPopover();
+  });
+  // 仅用户主动滚(cmds + msgs 内的 wheel/touch)关闭 popover;chrome 自动 scroll 不影响
+  var userScroll=function(e){
+    if(!isCmdPopoverOpen()) return;
+    if(e && (e.deltaY || e.type==='touchmove' || e.type==='keydown')) closeCmdPopover();
+  };
+  msgsEl.addEventListener('wheel', userScroll, {passive:true});
+  document.querySelector('.composer').addEventListener('wheel', userScroll, {passive:true});
+}
+function svgImg(){
+  return '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13.5 3.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-9z"/><circle cx="5.6" cy="5.6" r="1.2"/><path d="M13.5 10.5l-3.2-3.2a1 1 0 0 0-1.4 0L4 12.2"/></svg>';
+}
+function updateImgBtn(){
+  var remaining=S.maxImages - S.pending.length;
+  var txt=document.getElementById('imgBtnTxt');
+  var btn=document.getElementById('btnImg');
+  if(!txt) return;
+  if(remaining<=0){ txt.textContent='图片(满)'; if(btn) btn.disabled=true; }
+  else{ txt.textContent='图片(剩'+remaining+')'; if(btn) btn.disabled=false; }
+}
+function insertTrigger(trig){
+  var ta=document.getElementById('inputBox');
+  var cur=ta.value;
+  var newV=(cur.trim()? cur.replace(/\s+$/,'')+' ':'')+trig+' ';
+  ta.value=newV; updateSendBtn();
+  ta.focus();
+}
+
+/* ==================== 渲染：待发图片预览 ==================== */
+function renderPending(){
+  var wrap=document.getElementById('pvWrap');
+  var row=document.getElementById('pvRow');
+  var sum=document.getElementById('pvSum');
+  if(!S.pending.length){ wrap.classList.remove('show'); row.innerHTML=''; sum.textContent=''; }
+  else{
+    wrap.classList.add('show');
+    var h='';
+    S.pending.forEach(function(im){
+      h+='<div class="pv-item" data-idx="'+im.idx+'">'
+        +'<img src="'+(im.url||'')+'" alt="" class="zoom" data-path="'+esc(im.path||'')+'">'
+        +'<button class="pv-del" title="移除"><svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button>'
+        +'</div>';
+    });
+    row.innerHTML=h;
+    row.onclick=function(e){
+      var del=e.target.closest('.pv-del');
+      if(del){
+        var item=del.closest('.pv-item');
+        var idx=parseInt(item.getAttribute('data-idx'),10);
+        post({action:'rm_pending',idx:idx});
+        return;
+      }
+      var z=e.target.closest('.zoom');
+      if(z){ var p=z.getAttribute('data-path'); if(p) post({action:'large_img',path:p}); }
+    };
+    sum.textContent=S.pendingSummary||'';
+  }
+  updateImgBtn(); updateSendBtn();
+}
+
+/* ==================== 输入与发送 ==================== */
+var ta=document.getElementById('inputBox');
+var btnSend=document.getElementById('btnSend');
+function updateSendBtn(){
+  var hasText=(ta.value||'').trim().length>0;
+  var hasImg=S.pending.length>0;
+  btnSend.disabled = S.sending || (!hasText && !hasImg);
+}
+ta.addEventListener('input',updateSendBtn);
+ta.addEventListener('keydown',function(e){
+  if(e.key==='Enter' && !e.shiftKey && !e.isComposing && !e.metaKey){
+    e.preventDefault();
+    if(!btnSend.disabled) doSend();
+  }
+});
+ta.addEventListener('paste',function(e){
+  var items=e.clipboardData && e.clipboardData.items;
+  if(!items) return;
+  for(var k=0;k<items.length;k++){
+    var it=items[k];
+    if(it.type && it.type.indexOf('image/')===0){
+      e.preventDefault();
+      var f=it.getAsFile(); if(!f) return;
+      var reader=new FileReader();
+      reader.onload=function(){ post({action:'paste_img',data:String(reader.result).split(',')[1]||''}); };
+      reader.readAsDataURL(f);
+      return;
+    }
+  }
+});
+function doSend(){
+  var text=ta.value;
+  ta.value=''; updateSendBtn();
+  post({action:'send',text:text});
+}
+btnSend.onclick=doSend;
+document.getElementById('btnNew').onclick=function(){ post({action:'new'}); };
+
+/* ==================== 滚动到顶加载更早 ==================== */
+msgsEl.addEventListener('scroll',function(){
+  if(msgsEl.scrollTop<=4 && S.messages.length && !reachedTop){
+    post({action:'load_earlier'});
+  }
+});
+/* 消息内图片放大（data-path 委托，避免路径注入内联 onclick） */
+msgsEl.addEventListener('click',function(e){
+  var z=e.target.closest('.zoom');
+  if(z){ var p=z.getAttribute('data-path'); if(p) post({action:'large_img',path:p}); return; }
+  // 工具调用卡片折叠/展开
+  var head=e.target.closest('.tc-head');
+  if(head){
+    var card=head.closest('.tool-card');
+    if(card) card.classList.toggle('collapsed');
+  }
+});
+
+/* ==================== Python → JS 推送 ==================== */
+window.__onPush__=function(p){
+  if(!p) return;
+  if(p.kind==='full'){
+    if(p.sessions){ S.sessions=p.sessions; S.current=p.current||null; }
+    if(p.title!==undefined){ S.title=p.title; }
+    if(p.messages){ S.messages=p.messages.slice(); }
+    if(p.showReasoning!==undefined) S.showReasoning=!!p.showReasoning;
+    if(p.showToolCalls!==undefined) S.showToolCalls=!!p.showToolCalls;
+    // V11 项目域批次⑤：当前会话归属项目 → 自动展开对应项目工作台（同步 funcTab=proj）
+    S.currentProject=p.currentProject||null;
+    if(p.currentProject){
+      if(S.projOpen!==p.currentProject){ openProject(p.currentProject, true); }
+      else{ refreshProjPanel(p.currentProject); }
+    } else if(S.projOpen && !S.funcTab || S.funcTab!=='proj'){
+      // 没有归属的会话：若此前因归属自动展开，保持让用户继续停留在项目工作台
+    }
+    if(p.sessions){ renderSessions(); }
+    if(Array.isArray(p.projects)){ S.projects=p.projects; renderProjects(); }
+    if(S.projOpen && S.projData[S.projOpen]) refreshProjPanel(S.projOpen);
+    updateTitle();
+    reachedTop=(!S.messages.length);
+    renderMsgs(false);
+    syncTopSw();
+    // 重新把当前 funcTab 维度应用到侧栏容器（full 渲染会重画子节点，但 .sidebar 类本身需保持）
+    setFuncTab(S.funcTab);
+  }
+  else if(p.kind==='sessions'){
+    if(p.sessions){ S.sessions=p.sessions; S.current=p.current||null; renderSessions(); }
+    if(p.title!==undefined){ S.title=p.title; updateTitle(); }
+    S.currentProject=p.currentProject||null;
+    // V11 批次⑤：归属会话自动 sync 中栏（保留项目高亮态方便用户继续浏览）
+    if(S.currentProject && S.projOpen!==S.currentProject){
+      openProject(S.currentProject, true);
+    }
+    if(S.projOpen) refreshProjPanel(S.projOpen);
+  }
+  else if(p.kind==='notes'){
+    // V11 收尾：当前宠物会话纪要（短程回忆「上次聊过…」），仅已落盘、不含候选
+    renderRecall(p.items);
+  }
+  else if(p.kind==='projects'){
+    S.projects=Array.isArray(p.projects)?p.projects:[];
+    if(S.projOpen && !S.projects.some(function(x){return x.key===S.projOpen;})){
+      closeProject(); // 项目被真删（displayed=false 不删条目，仅真删时兜底）
+    }
+    renderProjects();
+  }
+  else if(p.kind==='proj_sessions'){
+    if(!S.projData[p.key]) S.projData[p.key]={};
+    S.projData[p.key].sessions=Array.isArray(p.sessions)?p.sessions:[];
+    S.current=p.current||S.current;
+    renderProjSess(p.key);
+    // V11 批次⑤：选中项目后等回包自动切首条关联会话
+    if(S._pendingFirstSwitch===p.key && Array.isArray(p.sessions) && p.sessions.length){
+      var first=p.sessions[p.sessions.length-1];   // sessions 已按 updated_at 升序，最后一条 = 最新一条
+      if(first && first.id){
+        S._pendingFirstSwitch=null;
+        // 设置当前会话为用户主动选择 + 同步项目维度（项目仍高亮）
+        setFuncTab('proj');
+        post({action:'switch',id:first.id});
+      }
+    }
+  }
+  else if(p.kind==='proj_tree'){
+    if(!S.projData[p.key]) S.projData[p.key]={};
+    S.projData[p.key].tree=Array.isArray(p.tree)?p.tree:null;
+    S.projData[p.key].trunc=!!p.trunc;
+    S.projData[p.key].treeErr=p.error||null;
+    renderProjTree(p.key);
+  }
+  else if(p.kind==='proj_read'){
+    openFileView(p.title||p.path||'', p.content||'');
+  }
+  else if(p.kind==='proj_candidates'){
+    // V11 项目域批次②：项目记录候选（L2）+ 项目归档文件配置（归档前校验用）
+    if(!S.projData[p.key]) S.projData[p.key]={};
+    S.projData[p.key].cand=Array.isArray(p.items)?p.items:[];
+    S.projData[p.key].notesFile=p.notesFile||'';
+    renderProjCand(p.key);
+  }
+  else if(p.kind==='msg_update'){
+    upsertMsg(p.i, p.msg);
+  }
+  else if(p.kind==='earlier'){
+    if(p.messages && p.messages.length){
+      var prevH=msgsEl.scrollHeight, prevTop=msgsEl.scrollTop, atBottom=isNearBottom();
+      var merged=p.messages.concat(S.messages);
+      S.messages=merged;
+      var wrap=document.createElement('div'); wrap.innerHTML='';
+      var h=''; p.messages.forEach(function(m){ h+=msgHtml(m); });
+      wrap.innerHTML=h;
+      // 前插
+      var insertBefore=msgsEl.firstChild;
+      while(wrap.firstChild){ msgsEl.insertBefore(wrap.firstChild, insertBefore); }
+      if(!atBottom){ msgsEl.scrollTop = msgsEl.scrollHeight - prevH + prevTop; }
+      else{ scrollBottom(); }
+    }
+    if(p.done) reachedTop=true;
+  }
+  else if(p.kind==='pending'){
+    S.pending=p.items||[]; S.pendingSummary=p.summary||'';
+    renderPending();
+  }
+  else if(p.kind==='pending_clear'){
+    S.pending=[]; S.pendingSummary=''; renderPending();
+  }
+  else if(p.kind==='sending'){
+    S.sending=!!p.on;
+    var tip=document.getElementById('sendingTip');
+    tip.textContent=S.sending?'正在回复…':'';
+    updateSendBtn();
+  }
+  else if(p.kind==='commands'){
+    if(p.commands){ S.commands=p.commands; renderCmdbar(); closeCmdPopover(); }
+  }
+  else if(p.kind==='show_reasoning'){
+    S.showReasoning=!!p.on; syncTopSw();
+    renderMsgs(false);
+  }
+  else if(p.kind==='show_tool_calls'){
+    S.showToolCalls=!!p.on; syncTopSw();
+    renderMsgs(false);
+  }
+  else if(p.kind==='large_img'){
+    if(p.url) showLightbox(p.url);
+    else showToast('图片文件不存在',true);
+  }
+  else if(p.kind==='clipboard_text'){
+    if(p.text){ insertAtCaret(ta, p.text); }
+    else{ showToast('剪贴板无可粘贴内容',true); }
+  }
+};
+function syncTopSw(){
+  var sw=document.getElementById('topSw');
+  if(sw && sw.checked!==S.showReasoning) sw.checked=S.showReasoning;
+  var tsw=document.getElementById('topToolSw');
+  if(tsw && tsw.checked!==(S.showToolCalls!==false)) tsw.checked=(S.showToolCalls!==false);
+}
+function updateTitle(){
+  document.getElementById('tbName').textContent=S.pet.name;
+  document.getElementById('tbTitle').textContent=S.title||'';
+}
+
+/* ==================== 初始化（注入 __PAGE_DATA__） ==================== */
+/* V11 收尾：短程回忆「上次聊过…」渲染与折叠 */
+var recallOpen=false;
+function renderRecall(items){
+  var box=document.getElementById('recall');
+  var cnt=document.getElementById('recallCount');
+  var body=document.getElementById('recallBody');
+  if(!box||!body) return;
+  if(!items||!items.length){ box.hidden=true; return; }
+  box.hidden=false;
+  cnt.textContent=items.length;
+  var h='';
+  items.forEach(function(n){
+    var date=n.created||'';
+    var src=n.source||'主Agent';
+    h+='<div class="recall-item">'
+      +'<div class="recall-sum">'+esc(n.summary||'')+'</div>'
+      +'<div class="recall-meta">'+esc(date)+(date?' · ':'')+esc(src)+'</div>'
+      +'</div>';
+  });
+  body.innerHTML=h;
+  body.hidden=!recallOpen;
+  var chev=document.getElementById('recallChev');
+  if(chev) chev.style.transform=recallOpen?'rotate(90deg)':'';
+}
+function toggleRecall(){
+  recallOpen=!recallOpen;
+  var body=document.getElementById('recallBody');
+  var chev=document.getElementById('recallChev');
+  if(body) body.hidden=!recallOpen;
+  if(chev) chev.style.transform=recallOpen?'rotate(90deg)':'';
+}
+var _recallHead=document.getElementById('recallHead');
+if(_recallHead) _recallHead.addEventListener('click', toggleRecall);
+
+(function init(){
+  var D=window.__PAGE_DATA__||{};
+  console.log('[chat] init: __PAGE_DATA__.sessions=', (D.sessions||[]).length,
+              'projects=', Array.isArray(D.projects)?D.projects.length:'(非数组)',
+              'currentProject=', D.currentProject);
+  if(D.pet){ S.pet=D.pet; }
+  S.showReasoning=!!D.showReasoning;
+  S.showToolCalls=(D.showToolCalls===undefined?true:!!D.showToolCalls);
+  S.maxImages=D.maxImages||5;
+  S.sessions=D.sessions||[]; S.current=D.current||null; S.title=D.title||'';
+  S.messages=D.messages||[];
+  S.commands=D.commands||{api:[],skill:[]};
+  // V11 项目域批次⑤：左栏双面板共存；S.funcTab 决定谁高亮
+  if(Array.isArray(D.projects)){ S.projects=D.projects; }
+  S.currentProject=D.currentProject||null;
+  renderProjects();
+  renderSessions();
+  // 初始维度：若后端推当前会话归属某项目 → 同步打开该项目工作台（funcTab=proj）；否则默认 sess
+  if(S.currentProject && S.projects.some(function(x){return x.key===S.currentProject;})){
+    openProject(S.currentProject, true);
+  } else {
+    setFuncTab('sess');
+  }
+  var petName=document.getElementById('petName');
+  var tbName=document.getElementById('tbName');
+  var tbTitle=document.getElementById('tbTitle');
+  petName.textContent=S.pet.name; tbName.textContent=S.pet.name; tbTitle.textContent=S.title||'';
+  ['petAvatar','tbAvatar'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el){ if(S.pet.avatar){ el.src=S.pet.avatar; } else { el.style.display='none'; } }
+  });
+  renderSessions(); renderCmdbar(); syncTopSw();
+  ensureCmdPopoverCloseListener();
+  // 测试钩子：渲染脚本设 window.__TEST_OPEN_CMD__=true 即可同步触发
+  if(window.__TEST_OPEN_CMD__){ toggleCmdPopover(); }
+  reachedTop=(!S.messages.length);
+  renderMsgs(false);
+  var ta=document.getElementById('inputBox');
+  ta.focus();
+  // JS 侧确认弹窗就绪后通知 Python（base 已注入 window.showConfirm）
+  post({action:'ready'});
+})();
+</script>
+</body>
+</html>

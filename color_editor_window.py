@@ -86,9 +86,11 @@ class ColorEditorWindow(AppKit.NSWindow):
         chip = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 5, 20, 20))
         chip.setWantsLayer_(True)
         rgb = color["rgb"]
-        chip.layer().setBackgroundColor_(
-            AppKit.NSColor.colorWithRed_green_blue_alpha_(rgb[0]/255.0, rgb[1]/255.0, rgb[2]/255.0, 1.0).CGColor()
-        )
+        _chip_bg = AppKit.NSColor.colorWithRed_green_blue_alpha_(rgb[0]/255.0, rgb[1]/255.0, rgb[2]/255.0, 1.0)
+        if not hasattr(self, '_retained_nscolors'):
+            self._retained_nscolors = []
+        self._retained_nscolors.append(_chip_bg)
+        chip.layer().setBackgroundColor_(_chip_bg.CGColor())
         chip.layer().setBorderWidth_(0.5)
         chip.layer().setBorderColor_(AppKit.NSColor.grayColor().CGColor())
         row.addSubview_(chip)

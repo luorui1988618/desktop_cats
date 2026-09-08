@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>基本配置</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  select.ant-select{width:100%}
+  .range-row{display:flex;align-items:center;gap:10px}
+  .range-row input[type=range]{flex:1;min-width:0;accent-color:var(--ant-color-primary);height:22px}
+  .range-val{width:64px;text-align:right;font-variant-numeric:tabular-nums;
+    color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm);
+    font-family:"SF Mono",Menlo,Consolas,monospace;background:var(--ant-color-fill);
+    border-radius:var(--ant-border-radius);padding:2px 8px;}
+  .color-select-row{display:flex;align-items:center;gap:8px}
+  .color-select-row select{flex:1;min-width:0}
+  /* 外观区"显示名牌/气泡"行：开关 + 颜色同行 */
+  .inline-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .inline-row > .switch{flex-shrink:0}
+  .inline-row > .color-select-row{flex:1;min-width:200px}
+  .pet-meta{margin-left:auto;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);
+    font-weight:400;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .divider{height:1px;background:var(--ant-color-border-secondary);margin:12px 0}
+  .sec-title{font-size:var(--ant-font-size-sm);font-weight:600;color:var(--ant-color-text-secondary);
+    margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+  .sec-title::before{content:"";width:3px;height:13px;border-radius:2px;
+    background:var(--ant-color-primary);flex-shrink:0;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title" id="pageTitle">基本配置</span>
+    <span class="pet-meta" id="petMeta"></span>
+  </div>
+
+  <div class="card">
+    <div class="sec-title">外观</div>
+    <div class="form-item">
+      <div class="f-label">宠物名称</div>
+      <div class="f-main"><input type="text" id="fName" maxlength="30" placeholder="显示在名牌上"></div>
+    </div>
+    <div class="form-item">
+      <div class="f-label">显示名牌</div>
+      <div class="f-main inline-row">
+        <label class="switch">
+          <input type="checkbox" id="fBadge">
+          <span class="sw-track"></span>
+          <span class="sw-label" id="fBadgeLabel">显示宠物名称名牌</span>
+        </label>
+        <div class="color-select-row" title="名牌文字颜色（与全局设置 → 名牌文字颜色同源）">
+          <span class="swatch" id="fBadgeSwatch"></span>
+          <select class="ant-select" id="fBadgeColor"></select>
+        </div>
+      </div>
+    </div>
+    <div class="form-item">
+      <div class="f-label">显示气泡</div>
+      <div class="f-main inline-row">
+        <label class="switch">
+          <input type="checkbox" id="fBubble">
+          <span class="sw-track"></span>
+          <span class="sw-label" id="fBubbleLabel">宠物说话时显示气泡</span>
+        </label>
+        <div class="color-select-row" title="气泡底色（与全局设置 → 气泡颜色同源）">
+          <span class="swatch" id="fBubbleSwatch"></span>
+          <select class="ant-select" id="fBubbleColor"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="sec-title">尺寸与速度</div>
+    <div class="form-item">
+      <div class="f-label">宠物大小</div>
+      <div class="f-main">
+        <div class="range-row">
+          <input type="range" id="fScale" min="0.05" max="1" step="0.01" value="1">
+          <span class="range-val" id="fScaleVal">1.00</span>
+        </div>
+        <div class="f-hint">超出屏幕一半高度会被自动限制</div>
+      </div>
+    </div>
+    <div class="form-item">
+      <div class="f-label">播放速度</div>
+      <div class="f-main">
+        <div class="range-row">
+          <input type="range" id="fSpeed" min="0.2" max="1.5" step="0.01" value="0.4">
+          <span class="range-val" id="fSpeedVal">0.40</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>取消</button>
+  <button class="btn btn-primary" data-bridge='{"action":"save"}'>保存</button>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+var DATA = window.__PAGE_DATA__ || {};
+
+/* ---------- 颜色下拉：最新列表顺序 + 匹配当前 RGB；无匹配追加「自定义」尾项 ---------- */
+function fillColorSelect(sel, list, current){
+  sel.innerHTML = '';
+  var idx = -1;
+  for (var i = 0; i < list.length; i++){
+    var c = list[i] || {};
+    var rgb = c.rgb || [128,128,128];
+    if (rgb[0] === current[0] && rgb[1] === current[1] && rgb[2] === current[2]) idx = i;
+    var opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = esc(c.name || '未命名') + ' (' + rgb.join(', ') + ')';
+    sel.appendChild(opt);
+  }
+  if (idx < 0){
+    var o = document.createElement('option');
+    o.value = 'custom';
+    o.textContent = '自定义 (' + current.join(', ') + ')';
+    sel.appendChild(o);
+    idx = sel.options.length - 1;
+  }
+  sel.selectedIndex = idx;
+  return idx;
+}
+function colorFromSelect(sel){
+  var val = sel.value;
+  if (val === 'custom') return DATA.current ? DATA.current : [128,128,128];
+  return (DATA.colorsForCurrent[sel.id] && DATA.colorsForCurrent[sel.id][parseInt(val,10)] &&
+          DATA.colorsForCurrent[sel.id][parseInt(val,10)].rgb) || [128,128,128];
+}
+function syncSwatch(selId){
+  var rgb = null;
+  var sel = document.getElementById(selId);
+  var listKey = (selId === 'fBubbleColor') ? 'bubble_colors' : 'badge_colors';
+  var list = DATA[listKey] || [];
+  var cur = (selId === 'fBubbleColor') ? DATA.bubble_color : DATA.badge_text_color;
+  var v = parseInt(sel.value, 10);
+  if (sel.value !== 'custom' && v >= 0 && v < list.length){
+    rgb = (list[v] || {}).rgb || null;
+  } else if (sel.value === 'custom'){
+    rgb = cur;
+  }
+  var sw = document.getElementById(selId === 'fBubbleColor' ? 'fBubbleSwatch' : 'fBadgeSwatch');
+  if (rgb){
+    sw.style.background = 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
+  } else {
+    sw.style.background = 'transparent';
+  }
+}
+function bindColorSync(){
+  var s1 = document.getElementById('fBubbleColor');
+  var s2 = document.getElementById('fBadgeColor');
+  s1.addEventListener('change', function(){ syncSwatch('fBubbleColor'); });
+  s2.addEventListener('change', function(){ syncSwatch('fBadgeColor'); });
+}
+
+/* ---------- 表单渲染 ---------- */
+function render(){
+  var D = DATA;
+  document.getElementById('pageTitle').textContent = '基本配置';
+  if (D.display_name){
+    document.getElementById('petMeta').textContent = D.pet_system ? ('宠物：' + D.pet_system) : '';
+  }
+  document.getElementById('fName').value = D.display_name || '';
+  document.getElementById('fBadge').checked = !!D.badge_enabled;
+  document.getElementById('fBubble').checked = !!D.bubble_enabled;
+  /* 尺寸滑杆：以服务端 max_scale 为上限 */
+  var scale = document.getElementById('fScale');
+  scale.min = D.min_scale != null ? D.min_scale : 0.05;
+  scale.max = D.max_scale != null ? D.max_scale : 1;
+  scale.step = 0.01;
+  var s0 = (D.scale != null) ? D.scale : 1;
+  s0 = Math.max(parseFloat(scale.min), Math.min(parseFloat(scale.max), s0));
+  scale.value = s0;
+  document.getElementById('fScaleVal').textContent = s0.toFixed(2);
+  var speed = document.getElementById('fSpeed');
+  speed.min = D.speed_min != null ? D.speed_min : 0.2;
+  speed.max = D.speed_max != null ? D.speed_max : 1.5;
+  speed.value = (D.animation_speed != null) ? D.animation_speed : 0.4;
+  document.getElementById('fSpeedVal').textContent = speed.value + '';
+  /* 颜色下拉 */
+  DATA.colorsForCurrent = DATA.colorsForCurrent || {};
+  DATA.current = DATA.current || {};
+  DATA.colorsForCurrent.fBubbleColor = D.bubble_colors || [];
+  DATA.colorsForCurrent.fBadgeColor = D.badge_colors || [];
+  DATA.current.fBubbleColor = D.bubble_color || [255,204,204];
+  DATA.current.fBadgeColor = D.badge_text_color || [0,100,0];
+  fillColorSelect(document.getElementById('fBubbleColor'), D.bubble_colors || [], DATA.current.fBubbleColor);
+  fillColorSelect(document.getElementById('fBadgeColor'), D.badge_colors || [], DATA.current.fBadgeColor);
+  syncSwatch('fBubbleColor');
+  syncSwatch('fBadgeColor');
+  document.getElementById('fBadgeLabel').textContent =
+      document.getElementById('fBadge').checked ? '显示宠物名称名牌' : '隐藏名牌';
+  document.getElementById('fBubbleLabel').textContent =
+      document.getElementById('fBubble').checked ? '宠物说话时显示气泡' : '隐藏气泡';
+}
+
+/* ---------- 收集并保存 ---------- */
+function collectValues(){
+  var scale = parseFloat(document.getElementById('fScale').value) || 1;
+  var speed = parseFloat(document.getElementById('fSpeed').value) || 0.4;
+  var bc = colorFromSelect(document.getElementById('fBubbleColor'));
+  var tc = colorFromSelect(document.getElementById('fBadgeColor'));
+  return {
+    name: document.getElementById('fName').value,
+    badge_enabled: document.getElementById('fBadge').checked,
+    bubble_enabled: document.getElementById('fBubble').checked,
+    scale: scale,
+    animation_speed: speed,
+    bubble_color: bc,
+    badge_text_color: tc
+  };
+}
+
+/* ---------- 事件 ---------- */
+document.getElementById('fScale').addEventListener('input', function(){
+  document.getElementById('fScaleVal').textContent = parseFloat(this.value).toFixed(2);
+});
+document.getElementById('fSpeed').addEventListener('input', function(){
+  document.getElementById('fSpeedVal').textContent = parseFloat(this.value).toFixed(2);
+});
+document.getElementById('fBadge').addEventListener('change', function(){
+  document.getElementById('fBadgeLabel').textContent =
+      this.checked ? '显示宠物名称名牌' : '隐藏名牌';
+});
+document.getElementById('fBubble').addEventListener('change', function(){
+  document.getElementById('fBubbleLabel').textContent =
+      this.checked ? '宠物说话时显示气泡' : '隐藏气泡';
+});
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var p;
+  try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+  if (p.action === 'save'){
+    var vals = collectValues();
+    if (!vals.name.trim()){ showToast('宠物名称不能为空', true); return; }
+    bridge({action:'save', values: vals});
+  } else if (p.action === 'close'){
+    bridge({action:'close'});
+  } else {
+    bridge(p);
+  }
+});
+
+render();
+bindColorSync();
+</script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>聊天快捷入口</title>
+<link rel="stylesheet" href="common.css">
+<style>
+/* 展示卡 */
+.sc-card{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  margin-bottom:8px;background:var(--ant-color-bg-container);}
+.sc-main{flex:1;min-width:0}
+.sc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sc-trigger{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:var(--ant-font-size);
+  font-weight:700;color:var(--ant-color-primary);}
+.sc-name{font-size:var(--ant-font-size);font-weight:600;color:var(--ant-color-text)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-xs);line-height:1.9}
+.chip.skill{background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text)}
+.chip.agent{background:rgba(82,196,26,.12);color:#389e0d}
+.chip.off{background:var(--ant-color-fill-secondary);color:var(--ant-color-text-tertiary)}
+.sc-target{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);
+  margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.sc-target code{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:11px;
+  background:var(--ant-color-fill);padding:0 5px;border-radius:var(--ant-border-radius-sm);
+  color:var(--ant-color-text-secondary);word-break:break-all}
+.sc-desc{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;
+  -webkit-line-clamp:1;-webkit-box-orient:vertical}
+.sc-usage{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:11px;
+  color:var(--ant-color-primary);background:var(--ant-color-primary-bg);
+  padding:3px 8px;border-radius:var(--ant-border-radius-sm);
+  margin-top:5px;word-break:break-all;line-height:1.45;
+  white-space:pre-wrap;max-height:64px;overflow:auto}
+.sc-actions{display:flex;gap:2px;flex-shrink:0;align-items:center}
+.empty-hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);text-align:center;
+  padding:22px 0}
+/* 编辑弹层 */
+.ed-mask{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center}
+.ed-dialog{width:560px;max-width:94vw;max-height:90vh;background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);display:flex;flex-direction:column;overflow:hidden}
+.ed-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 2px}
+.ed-title{font-size:var(--ant-font-size);font-weight:600}
+.ed-body{padding:10px 18px 6px;overflow-y:auto}
+.ed-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
+  border-top:1px solid var(--ant-color-border-secondary)}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title">聊天快捷入口</span>
+    <span class="badge">Web UI</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>触发词列表（技能 / API 工具）</span>
+      <button class="btn btn-primary btn-sm" data-bridge='{"action":"add"}'>+ 新建</button>
+    </div>
+    <div class="f-hint" style="margin-bottom:8px">聊天时输入 <code>@触发词</code> 即唤起对应技能或 API 工具；改动点底部「保存」后下次发消息生效。</div>
+    <div id="list"></div>
+    <div id="empty" class="empty-hint" style="display:none">暂无触发词，点击右上角「+ 新建」创建</div>
+  </div>
+</div>
+
+<!-- 新建 / 编辑 弹层 -->
+<div id="editMask" class="ed-mask" style="display:none">
+  <div class="ed-dialog" role="dialog">
+    <div class="ed-head">
+      <span class="ed-title" id="editTitle">新建触发词</span>
+      <button class="btn btn-text btn-sm" data-bridge='{"action":"cancel_edit"}'>关闭</button>
+    </div>
+    <div class="ed-body">
+      <div class="form-item"><div class="f-label">触发词</div><div class="f-main">
+        <input type="text" id="e_trigger" placeholder="@记账（以 @ 开头）">
+        <div class="f-hint">聊天时输入该词唤起，需以 @ 开头</div>
+      </div></div>
+      <div class="form-item"><div class="f-label">显示名</div><div class="f-main">
+        <input type="text" id="e_label" placeholder="列表/菜单中展示的名字（可空）">
+      </div></div>
+      <div class="form-item"><div class="f-label">类型</div><div class="f-main">
+        <select class="ant-select" id="e_type">
+          <option value="agent_tool">API 工具</option>
+          <option value="skill">本地技能</option>
+        </select>
+      </div></div>
+      <div class="form-item"><div class="f-label">目标</div><div class="f-main">
+        <select class="ant-select" id="e_target"></select>
+      </div></div>
+      <div class="form-item"><div class="f-label">说明</div><div class="f-main">
+        <input type="text" id="e_desc" placeholder="用途说明（可选）">
+      </div></div>
+      <div class="form-item"><div class="f-label">用法</div><div class="f-main">
+        <textarea id="e_usage" class="ant-textarea" rows="3" placeholder="@触发词 &lt;参数1&gt; &lt;参数2&gt; ..."></textarea>
+        <div class="f-hint">聊天窗口「+命令」菜单右侧会展示这里的内容；首行建议是「@触发词」开头的格式行，后续行可补充示例</div>
+      </div></div>
+      <div class="form-item"><div class="f-label">启用</div><div class="f-main">
+        <label class="switch"><input type="checkbox" id="e_enabled" checked><span class="sw-track"></span><span class="sw-label">下次发消息即生效</span></label>
+      </div></div>
+    </div>
+    <div class="ed-foot">
+      <button class="btn btn-default" data-bridge='{"action":"cancel_edit"}'>取消</button>
+      <button class="btn btn-primary" data-bridge='{"action":"save_item"}'>保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>取消</button>
+  <button class="btn btn-primary" data-bridge='{"action":"save"}'>保存</button>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+var DATA = window.__PAGE_DATA__ || {entries: [], target_options: {skill: [], agent_tool: []}};
+var state = {entries: [], editIdx: null};
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function targetLabel(type, id){
+  var opts = (DATA.target_options[type] || []);
+  for (var i = 0; i < opts.length; i++) if (opts[i].id === id) return opts[i].label;
+  return id || '(未选择)';
+}
+function firstTargetId(type){
+  var opts = DATA.target_options[type] || [];
+  return opts.length ? opts[0].id : '';
+}
+function ensureState(){
+  state.entries = clone(DATA.entries || []).map(function(e){
+    return {
+      trigger: e.trigger || '',
+      label: e.label || '',
+      target_type: (e.target_type === 'skill') ? 'skill' : 'agent_tool',
+      target_id: e.target_id || '',
+      description: e.description || '',
+      usage: e.usage || '',
+      enabled: e.enabled !== false,
+    };
+  });
+}
+
+function chipHtml(type){
+  if (type === 'skill') return '<span class="chip skill">技能</span>';
+  return '<span class="chip agent">API 工具</span>';
+}
+
+function renderList(){
+  var list = document.getElementById('list');
+  var html = '';
+  state.entries.forEach(function(e, i){
+    html += '<div class="sc-card" data-i="' + i + '">'
+      + '<div class="sc-main">'
+      +   '<div class="sc-top">'
+      +     '<span class="sc-trigger">' + esc(e.trigger) + '</span>'
+      +     (e.label ? '<span class="sc-name">' + esc(e.label) + '</span>' : '')
+      +     chipHtml(e.target_type)
+      +   '</div>'
+      +   '<div class="sc-target">目标：<code>' + esc(targetLabel(e.target_type, e.target_id)) + '</code></div>'
+      +   (e.description ? '<div class="sc-desc">' + esc(e.description) + '</div>' : '')
+      +   (e.usage ? '<div class="sc-usage">' + esc(e.usage) + '</div>' : '')
+      + '</div>'
+      + '<div class="sc-actions">'
+      +   '<button class="btn btn-text btn-sm" data-bridge=\'{"action":"edit","idx":' + i + '}\'>编辑</button>'
+      +   '<button class="btn btn-text btn-sm btn-danger" data-bridge=\'{"action":"delete","idx":' + i + '}\'>删除</button>'
+      + '</div>'
+      + '</div>';
+  });
+  list.innerHTML = html;
+  document.getElementById('empty').style.display = state.entries.length ? 'none' : '';
+}
+
+function fillTargetOptions(type, selectedId){
+  var sel = document.getElementById('e_target');
+  var opts = DATA.target_options[type] || [];
+  if (!opts.length){
+    sel.innerHTML = '<option value="">(无可用目标，请先在对应模块添加)</option>';
+    return;
+  }
+  var html = '';
+  var found = false;
+  opts.forEach(function(o){
+    html += '<option value="' + esc(o.id) + '"' + (o.id === selectedId ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+    if (o.id === selectedId) found = true;
+  });
+  if (selectedId && !found){
+    html = '<option value="' + esc(selectedId) + '" selected>' + esc(targetLabel(type, selectedId)) + '（已失效）</option>' + html;
+  }
+  sel.innerHTML = html;
+}
+
+function openEditor(idx){
+  state.editIdx = idx;
+  var e;
+  if (idx === null){
+    document.getElementById('editTitle').textContent = '新建触发词';
+    e = {trigger: '@', label: '', target_type: 'agent_tool', target_id: firstTargetId('agent_tool'), description: '', usage: '', enabled: true};
+  } else {
+    document.getElementById('editTitle').textContent = '编辑触发词';
+    e = clone(state.entries[idx]);
+  }
+  document.getElementById('e_trigger').value = e.trigger || '';
+  document.getElementById('e_label').value = e.label || '';
+  document.getElementById('e_type').value = e.target_type;
+  fillTargetOptions(e.target_type, e.target_id);
+  document.getElementById('e_desc').value = e.description || '';
+  document.getElementById('e_usage').value = e.usage || '';
+  document.getElementById('e_enabled').checked = e.enabled !== false;
+  document.getElementById('editMask').style.display = 'flex';
+  setTimeout(function(){ document.getElementById('e_trigger').focus(); }, 0);
+}
+function closeEditor(){
+  state.editIdx = null;
+  document.getElementById('editMask').style.display = 'none';
+}
+function saveItem(){
+  var trigger = document.getElementById('e_trigger').value.trim();
+  var label = document.getElementById('e_label').value.trim();
+  var type = document.getElementById('e_type').value;
+  var target = document.getElementById('e_target').value;
+  var desc = document.getElementById('e_desc').value.trim();
+  var usage = document.getElementById('e_usage').value;
+  var enabled = document.getElementById('e_enabled').checked;
+  if (!trigger){ showToast('触发词不能为空', true); return; }
+  if (trigger.charAt(0) !== '@'){ showToast('触发词必须以 @ 开头', true); return; }
+  if (!target){ showToast('请选择目标', true); return; }
+  var e = {trigger: trigger, label: label, target_type: type, target_id: target, description: desc, usage: usage, enabled: enabled};
+  if (state.editIdx === null){
+    // 触发词重复检查（会话内）
+    for (var i = 0; i < state.entries.length; i++){
+      if (state.entries[i].trigger === trigger){ showToast('触发词已存在：' + trigger, true); return; }
+    }
+    state.entries.push(e);
+  } else {
+    state.entries[state.editIdx] = e;
+  }
+  closeEditor();
+  renderList();
+}
+
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var p;
+  try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+  if (p.action === 'add'){ openEditor(null); }
+  else if (p.action === 'edit'){ openEditor(p.idx); }
+  else if (p.action === 'cancel_edit'){ closeEditor(); }
+  else if (p.action === 'save_item'){ saveItem(); }
+  else if (p.action === 'delete'){
+    var idx = p.idx;
+    var name = state.entries[idx] ? state.entries[idx].trigger : '该触发词';
+    // 规则：所有删除操作必须先弹确认层
+    window.showConfirm({
+      title: '删除触发词',
+      message: '确认删除「' + name + '」？\n点击「保存」后才会真正删除并生效。',
+      okText: '删除', danger: true,
+      onOk: function(){
+        state.entries.splice(idx, 1);
+        renderList();
+        showToast('已删除（保存后生效）');
+      }
+    });
+  }
+  else if (p.action === 'save'){
+    bridge({action:'save', entries: state.entries});
+  } else if (p.action === 'close'){
+    bridge({action:'close'});
+  } else { bridge(p); }
+});
+
+document.addEventListener('change', function(e){
+  var el = e.target;
+  if (!el || !el.id) return;
+  if (el.id === 'e_type'){
+    var type = el.value;
+    fillTargetOptions(type, firstTargetId(type));
+  }
+});
+
+ensureState();
+renderList();
+</script>
+</body>
+</html>

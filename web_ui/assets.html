@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>智能录入配置</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.asset-name-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;
+  background:var(--ant-color-fill-tertiary);border-radius:var(--ant-border-radius);
+  margin-bottom:10px;font-size:var(--ant-font-size-sm);}
+.asset-name-bar b{color:var(--ant-color-text);font-size:var(--ant-font-size)}
+.asset-name-bar .row-meta{margin-left:auto}
+.ind-card{padding:10px 12px;border:1px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius);margin-bottom:8px;background:var(--ant-color-bg-container);}
+.ind-row{display:grid;grid-template-columns:1fr 1fr 2fr 1fr auto;gap:8px;align-items:center}
+.ind-row .f-mini-label{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)}
+/* 新建指标输入弹层 */
+.in-mask{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center}
+.in-dialog{width:420px;max-width:92vw;background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);padding:16px 18px}
+.in-title{font-size:var(--ant-font-size);font-weight:600;margin-bottom:10px}
+.in-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title">智能录入配置</span>
+    <span class="badge">Web UI</span>
+  </div>
+
+  <div class="asset-name-bar" id="missingBar" style="display:none">
+    <span style="color:var(--ant-color-error)">未找到该资产</span>
+  </div>
+
+  <div id="content">
+    <div class="card">
+      <div class="card-title"><span>基本信息</span><span class="row-meta" id="indicatorsCount"></span></div>
+      <div class="form-item">
+        <div class="f-label">资产</div>
+        <div class="f-main">
+          <div class="asset-name-bar" style="margin:0;background:transparent;padding:0">
+            <b id="assetName">—</b>
+            <span class="row-meta" id="assetId"></span>
+          </div>
+        </div>
+      </div>
+      <div class="form-item">
+        <div class="f-label">功能名称</div>
+        <div class="f-main">
+          <input type="text" id="toolDisplayName" placeholder="显示给用户的工具名">
+        </div>
+      </div>
+      <div class="form-item">
+        <div class="f-label">使用说明</div>
+        <div class="f-main">
+          <textarea id="usage" rows="3" placeholder="使用说明"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>指标列表</span>
+        <button class="btn btn-primary btn-sm" data-bridge='{"action":"new_indicator"}'>+ 新建指标</button>
+      </div>
+      <div id="list"></div>
+    </div>
+  </div>
+</div>
+<!-- 新建指标输入弹层 -->
+<div id="inMask" class="in-mask" style="display:none">
+  <div class="in-dialog" role="dialog">
+    <div class="in-title">新建指标</div>
+    <input type="text" id="inName" placeholder="指标名称，如 黄金现货价">
+    <div class="in-actions">
+      <button class="btn btn-default" id="inCancel">取消</button>
+      <button class="btn btn-primary" id="inOk">创建</button>
+    </div>
+  </div>
+</div>
+<div class="actionbar">
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>取消</button>
+  <button class="btn btn-primary" data-bridge='{"action":"save"}'>保存</button>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2000);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+var DATA = window.__PAGE_DATA__ || {indicators: []};
+
+function refreshCount(){
+  document.getElementById('indicatorsCount').textContent = '指标数：' + (DATA.indicators || []).length;
+}
+
+function renderList(){
+  var list = DATA.indicators || [];
+  var html = '';
+  if (!list.length){
+    html = '<div class="empty">暂无指标，点击「+ 新建指标」开始</div>';
+  } else {
+    list.forEach(function(ind, i){
+      html += '<div class="ind-card" data-i="' + i + '">'
+        + '<div class="ind-row">'
+        +   '<div><div class="f-mini-label">指标名</div><input type="text" data-field="name" value="' + esc(ind.name || '') + '" placeholder="指标名"></div>'
+        +   '<div><div class="f-mini-label">公布时间</div><input type="text" data-field="publish_schedule" value="' + esc(ind.publish_schedule || '') + '" placeholder="如 每月 15 日"></div>'
+        +   '<div><div class="f-mini-label">表头（逗号分隔）</div><input type="text" data-field="columns" value="' + esc((ind.columns||[]).join(', ')) + '" placeholder="日期, 值"></div>'
+        +   '<div><div class="f-mini-label">文件名</div><input type="text" data-field="file" value="' + esc(ind.file || '') + '" placeholder="如 黄金价格.md"></div>'
+        +   '<div style="display:flex;gap:4px">'
+        +     '<button class="btn btn-text btn-sm" data-bridge=\'{"action":"save_row","idx":' + i + '}\'>保存</button>'
+        +     '<button class="btn btn-text btn-sm btn-danger" data-bridge=\'{"action":"delete_row","idx":' + i + '}\'>删除</button>'
+        +   '</div>'
+        + '</div></div>';
+    });
+  }
+  document.getElementById('list').innerHTML = html;
+  refreshCount();
+}
+
+function buildState(){
+  var indicators = [];
+  document.querySelectorAll('.ind-card').forEach(function(card){
+    var o = {id: '', name:'', publish_schedule:'', columns:[], file:''};
+    card.querySelectorAll('[data-field]').forEach(function(el){
+      var f = el.getAttribute('data-field');
+      if (f === 'columns') o.columns = (el.value || '').split(',').map(function(s){return s.trim();}).filter(Boolean);
+      else o[f] = el.value;
+    });
+    indicators.push(o);
+  });
+  return {
+    tool_display_name: document.getElementById('toolDisplayName').value,
+    usage: document.getElementById('usage').value,
+    indicators: indicators,
+  };
+}
+
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var p;
+  try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+  if (p.action === 'save'){
+    bridge({action:'save', state: buildState()});
+  } else if (p.action === 'close'){
+    bridge({action:'close'});
+  } else if (p.action === 'new_indicator'){
+    openInputModal();
+  } else if (p.action === 'save_row'){
+    bridge({action:'save', state: buildState()});
+  } else if (p.action === 'delete_row'){
+    // 规则：所有删除操作必须先弹确认层（原 JS confirm 在 WKWebView 恒 false，属必坏写法）
+    var di = p.idx;
+    var iname = (DATA.indicators && DATA.indicators[di]) ? (DATA.indicators[di].name || '该指标') : '该指标';
+    window.showConfirm({
+      title: '删除指标',
+      message: '确认删除指标「' + iname + '」？',
+      okText: '删除', danger: true,
+      onOk: function(){
+        DATA.indicators.splice(di, 1);
+        renderList();
+        bridge({action:'save', state: buildStateMerged()});
+      }
+    });
+  } else { bridge(p); }
+});
+
+/* ---- 新建指标：输入弹层（原 prompt 在 WKWebView 恒 null，属必坏写法）---- */
+function openInputModal(){
+  var name = '';
+  DATA.indicators = DATA.indicators || [];
+  var m = document.getElementById('inMask');
+  var inp = document.getElementById('inName');
+  inp.value = '新指标' + (DATA.indicators.length + 1);
+  m.style.display = 'flex';
+  setTimeout(function(){ inp.focus(); inp.select(); }, 0);
+  function ok(){
+    var v = inp.value.trim();
+    if (!v){ return; }
+    closeInputModal();
+    DATA.indicators.push({
+      id: v.toLowerCase().replace(/\s+/g, '_'),
+      name: v, columns: ['日期', '值'], publish_schedule: '',
+      file: v + '.md',
+    });
+    renderList();
+    bridge({action:'save', state: buildStateMerged()});
+  }
+  inp.onkeydown = function(e){ if (e.key === 'Enter'){ ok(); } else if (e.key === 'Escape'){ closeInputModal(); } };
+  document.getElementById('inOk').onclick = ok;
+  document.getElementById('inCancel').onclick = function(){ closeInputModal(); };
+}
+function closeInputModal(){
+  var m = document.getElementById('inMask');
+  if (m) m.style.display = 'none';
+}
+
+function buildStateMerged(){
+  var indicators = [];
+  document.querySelectorAll('.ind-card').forEach(function(card){
+    var o = {id: '', name:'', publish_schedule:'', columns:[], file:''};
+    card.querySelectorAll('[data-field]').forEach(function(el){
+      var f = el.getAttribute('data-field');
+      if (f === 'columns') o.columns = (el.value || '').split(',').map(function(s){return s.trim();}).filter(Boolean);
+      else o[f] = el.value;
+    });
+    indicators.push(o);
+  });
+  return {
+    tool_display_name: document.getElementById('toolDisplayName').value,
+    usage: document.getElementById('usage').value,
+    indicators: indicators,
+  };
+}
+
+if (DATA.missing){
+  document.getElementById('missingBar').style.display = '';
+  document.getElementById('content').style.display = 'none';
+} else {
+  document.getElementById('assetName').textContent = DATA.name || '—';
+  document.getElementById('assetId').textContent = 'id: ' + (DATA.asset_id || '');
+  document.getElementById('toolDisplayName').value = DATA.tool_display_name || '';
+  document.getElementById('usage').value = DATA.usage || '';
+  renderList();
+}
+</script>
+</body>
+</html>

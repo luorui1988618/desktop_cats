@@ -65,7 +65,11 @@ class SkillManagerWindow(AppKit.NSWindow):
     def _create_skill_card(self, skill, idx):
         card = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 560, 70))
         card.setWantsLayer_(True)
-        card.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.95, 1.0).CGColor())
+        _card_bg = AppKit.NSColor.colorWithWhite_alpha_(0.95, 1.0)
+        if not hasattr(self, '_retained_nscolors'):
+            self._retained_nscolors = []
+        self._retained_nscolors.append(_card_bg)
+        card.layer().setBackgroundColor_(_card_bg.CGColor())
         card.layer().setBorderWidth_(0.5)
         card.layer().setBorderColor_(AppKit.NSColor.lightGrayColor().CGColor())
         card.layer().setCornerRadius_(6)

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>模型管理</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.model-card{padding:12px 14px;border:1px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius);margin-bottom:8px;background:var(--ant-color-bg-container);}
+.model-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.model-name{font-size:var(--ant-font-size);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.model-name.default{color:var(--ant-color-primary)}
+/* 卡片右上角能力标签：线性 icon（默认=星 / 视觉=眼 / 推理=闪电），悬停 title 说明 */
+.m-tag{display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;border-radius:var(--ant-border-radius-sm);flex-shrink:0;
+  background:var(--ant-color-fill-secondary);color:var(--ant-color-text-tertiary)}
+.m-tag.s-default{color:var(--ant-color-primary)}
+.m-tag.s-default svg{stroke:var(--ant-color-primary);fill:var(--ant-color-primary)}
+.m-tag.s-vision{color:var(--ant-color-text-tertiary)}
+.m-tag.s-reason{color:var(--ant-color-text-tertiary)}
+.m-tag svg{display:block}
+.model-info{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;
+  font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);margin-bottom:8px}
+.model-info b{color:var(--ant-color-text);font-weight:500}
+/* 推理能力提示：自动探测说明 / 探测中进度（均不可手动编辑） */
+.reason-hint{display:flex;align-items:center;gap:6px;margin-bottom:8px;
+  font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)}
+.reason-hint.ok{color:var(--ant-color-text-secondary)}
+.reason-hint .probe-dot{flex-shrink:0;width:6px;height:6px;border-radius:50%;
+  background:var(--ant-color-text-quaternary)}
+.reason-hint.ok .probe-dot{background:var(--ant-color-primary);opacity:.6}
+.reason-hint b{font-weight:500;color:var(--ant-color-text)}
+.model-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.switch-group{display:flex;gap:14px;align-items:center}
+.pill-default{display:inline-flex;align-items:center;gap:4px;color:var(--ant-color-primary);
+  font-weight:600;font-size:var(--ant-font-size-xs)}
+.pill-default svg{stroke:var(--ant-color-primary);fill:var(--ant-color-primary)}
+/* 编辑弹层（打开「编辑页面」，与新架构一致的居中 modal） */
+.m-mask{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center}
+.m-dialog{width:600px;max-width:94vw;max-height:90vh;background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);display:flex;flex-direction:column;overflow:hidden}
+.m-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:14px 18px 2px}
+.m-head-title{font-size:var(--ant-font-size);font-weight:600}
+.m-body{padding:10px 18px 6px;overflow-y:auto}
+.m-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;
+  border-top:1px solid var(--ant-color-border-secondary);background:var(--ant-color-bg-container)}
+/* 回复字数建议：一行一组数据 */
+.tok-note{color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-xs);
+  margin-top:6px}
+.tok-table{width:100%;border-collapse:collapse;margin-top:6px;
+  font-size:var(--ant-font-size-xs);background:var(--ant-color-bg-container)}
+.tok-table th,.tok-table td{border:1px solid var(--ant-color-border-secondary);
+  padding:4px 10px;text-align:left;line-height:1.7}
+.tok-table th{background:var(--ant-color-fill);color:var(--ant-color-text-secondary);font-weight:600}
+.tok-table td:first-child,.tok-table th:first-child{font-family:"SF Mono",Menlo,Consolas,monospace}
+.tok-table td:nth-child(2),.tok-table td:nth-child(3){color:var(--ant-color-text-secondary)}
+/* 模型类型 pill（聊天/嵌入/双模），内联于模型名右侧 */
+.type-chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;margin-left:2px;
+  border-radius:10px;border:1px solid var(--ant-color-border);
+  font-size:var(--ant-font-size-xs);line-height:1;white-space:nowrap;
+  color:var(--ant-color-text-secondary);background:var(--ant-color-bg-container);flex-shrink:0}
+.type-chip.embed{color:var(--ant-color-warning);border-color:var(--ant-color-warning-border, var(--ant-color-warning))}
+.type-chip.both{color:var(--ant-color-primary);border-color:var(--ant-color-primary-border, var(--ant-color-primary))}
+/* 编辑弹层：模型类型三态 */
+.radio-line{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.radio-line label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+  color:var(--ant-color-text);font-size:var(--ant-font-size)}
+.radio-line input{accent-color:var(--ant-color-primary);cursor:pointer}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title">模型管理</span>
+    <span class="badge">Web UI</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>模型列表</span>
+      <button class="btn btn-primary btn-sm" data-bridge='{"action":"add"}'>+ 新建模型</button>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<!-- 编辑/新建 弹层 -->
+<div id="editMask" class="m-mask" style="display:none">
+  <div class="m-dialog" role="dialog">
+    <div class="m-head">
+      <span class="m-head-title" id="editTitle">编辑模型</span>
+      <button class="btn btn-text btn-sm" data-bridge='{"action":"cancel_edit"}'>关闭</button>
+    </div>
+    <div class="m-body">
+      <div class="form-item"><div class="f-label">名称</div><div class="f-main"><input type="text" id="m_name" placeholder="如 DeepSeek 官方"></div></div>
+      <div class="form-item"><div class="f-label">模型ID</div><div class="f-main"><input type="text" id="m_model_id" placeholder="留空按 API 地址自动推断"></div></div>
+      <div class="form-item"><div class="f-label">API 地址</div><div class="f-main"><input type="text" id="m_api_url" placeholder="https://api.deepseek.com/v1/chat/completions"></div></div>
+      <div class="form-item"><div class="f-label">秘钥</div><div class="f-main"><input type="text" id="m_api_key" placeholder="sk-..."></div></div>
+      <div class="form-item">
+        <div class="f-label">是否启用</div>
+        <div class="f-main">
+          <label class="switch"><input type="checkbox" id="m_enabled" checked><span class="sw-track"></span><span class="sw-label">启用该模型</span></label>
+        </div>
+      </div>
+      <div class="form-item">
+        <div class="f-label">模型类型</div>
+        <div class="f-main">
+          <div class="radio-line">
+            <label><input type="radio" name="m_type" value="chat" checked> 对话模型</label>
+            <label><input type="radio" name="m_type" value="embedding"> 嵌入模型</label>
+            <label><input type="radio" name="m_type" value="both"> 对话 + 嵌入</label>
+          </div>
+          <div class="f-hint">嵌入模型只用于记忆语义检索、不可对话，保存后自动隐藏对话相关项</div>
+        </div>
+      </div>
+      <div class="form-item" id="row_capability">
+        <div class="f-label">能力</div>
+        <div class="f-main">
+          <div class="switch-group">
+            <label class="switch"><input type="checkbox" id="m_vision"><span class="sw-track"></span><span class="sw-label">视觉</span></label>
+            <label class="switch"><input type="checkbox" id="m_reason"><span class="sw-track"></span><span class="sw-label">推理</span></label>
+          </div>
+          <div class="f-hint">「推理」开关可手动配置,但每 20 回合会被自动回写覆盖一次(自动探测结果优先)</div>
+        </div>
+      </div>
+      <div class="form-item" id="row_max_tokens"><div class="f-label">回复字数</div><div class="f-main"><input type="number" id="m_max_tokens" value="30" min="1"></div></div>
+      <div class="form-item" id="row_vision_tokens"><div class="f-label">视觉回复字数</div><div class="f-main"><input type="number" id="m_vision_tokens" value="4000" min="1">
+        <div class="f-hint">仅在带图请求时生效</div></div></div>
+      <!-- 建议值：一行一组数据 -->
+      <div class="form-item" id="row_tok_suggest">
+        <div class="f-label">字数建议</div>
+        <div class="f-main">
+          <div class="tok-note">不同模型的 min / 推荐配置参考（max_tokens 生效区间）：</div>
+          <table class="tok-table">
+            <thead><tr><th>模型</th><th>最小</th><th>推荐</th></tr></thead>
+            <tbody>
+              <tr><td>deepseek-chat</td><td>1</td><td>30~200</td></tr>
+              <tr><td>deepseek-v4-flash</td><td>150</td><td>200~500</td></tr>
+              <tr><td>deepseek-v4-pro</td><td>150</td><td>200~1000</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-default" data-bridge='{"action":"cancel_edit"}'>取消</button>
+      <button class="btn btn-primary" data-bridge='{"action":"save"}'>保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>关闭</button>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2000);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function ic(inner, cls){
+  return '<span class="m-tag ' + (cls || '') + '" title="' + (cls === 's-default' ? '默认模型' : cls === 's-vision' ? '支持视觉（手动配置）' : '推理模型（自动探测 · 每 20 回合更新）') + '">'
+    + '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg></span>';
+}
+function starIc(){ return '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.86 3.77 4.16.6-3.01 2.94.71 4.14L8 11.45l-3.72 1.95.71-4.14-3.01-2.94 4.16-.6z"/></svg>'; }
+/* 模型类型 pill：chat=对话 / embedding=仅嵌入 / both=对话+嵌入（缺省按 chat） */
+function typeChip(t){
+  var map = {
+    chat:       ['对话',        '仅对话模型'],
+    embedding:  ['嵌入',        '仅向量嵌入 · 用于记忆语义检索，不可对话'],
+    both:       ['对话 + 嵌入', '可对话，也可作为向量嵌入模型使用']
+  };
+  var it = map[t] || map.chat;
+  var cls = t === 'embedding' ? ' embed' : (t === 'both' ? ' both' : '');
+  return '<span class="type-chip' + cls + '" title="' + it[1] + '">' + it[0] + '</span>';
+}
+
+var DATA = window.__PAGE_DATA__ || {models: []};
+var state = {editing:false, idx:null};
+
+function renderList(){
+  var list = DATA.models || [];
+  var html = '';
+  if (!list.length){
+    html = '<div class="empty">暂无模型，点击「+ 新建模型」开始</div>';
+  } else {
+    list.forEach(function(m, i){
+      var isEmbed = (m.type === 'embedding');
+      var tags = '';
+      if (!isEmbed){
+      if (m.default) tags += ic('<path d="M8 1.8l1.86 3.77 4.16.6-3.01 2.94.71 4.14L8 11.45l-3.72 1.95.71-4.14-3.01-2.94 4.16-.6z"/>', 's-default');
+      if (m.vision) tags += ic('<path d="M1.6 8s2.5-3.9 6.4-3.9 6.4 3.9 6.4 3.9-2.5 3.9-6.4 3.9S1.6 8 1.6 8z"/><circle cx="8" cy="8" r="1.7"/>', 's-vision');
+      if (m.is_reasoning) tags += ic('<path d="M9.4 1.6L3.2 9h3.4l-.9 5.4 6.2-7.4H8.5z"/>', 's-reason');
+      }
+      var visionSwHtml = isEmbed ? '' : '<label class="switch"><input type="checkbox" data-bridge=\'{"action":"toggle_vision","idx":' + i + ',"value":' + (m.vision ? 'true' : 'false') + '}\'' + (m.vision ? ' checked' : '') + '><span class="sw-track"></span><span class="sw-label">视觉</span></label>';
+      var reasonSwHtml = isEmbed ? '' : '<label class="switch" title="可手动配置;每 20 回合会被自动探测回写覆盖"><input type="checkbox" data-bridge=\'{"action":"toggle_reasoning","idx":' + i + ',"value":' + (m.is_reasoning ? 'true' : 'false') + '}\'' + (m.is_reasoning ? ' checked' : '') + '><span class="sw-track"></span><span class="sw-label">推理</span></label>';
+      var nameCls = m.default ? 'model-name default' : 'model-name';
+      var defBtn = '';
+      if (!isEmbed){
+        if (m.default){
+          defBtn = '<span class="pill-default">' + starIc() + '已默认</span>';
+        } else {
+          defBtn = '<button class="btn btn-default btn-sm" data-bridge=\'{"action":"set_default","idx":' + i + '}\'>设为默认</button>';
+        }
+      }
+      // 推理能力提示：已探测写回 → 自动探测说明；窗口进行中 → 进度（内存态，重启清零）
+      var rs = (DATA.reason_stats || {})[m.name] || {};
+      var reasonHint = '';
+      if (m.is_reasoning){
+        reasonHint = '<div class="reason-hint ok"><span class="probe-dot"></span><span>推理：由模型自动探测 · 每 20 回合更新一次'
+          + (rs.n ? '（当前已累计 ' + rs.n + '/20 回合）' : '') + '</span></div>';
+      } else if (rs.n){
+        reasonHint = '<div class="reason-hint"><span class="probe-dot"></span><span>推理能力探测中 · 已累计 ' + rs.n
+          + '/20 回合（自动回写，结果仅展示）</span></div>';
+      }
+      html += '<div class="model-card">'
+        + '<div class="model-head"><span class="' + nameCls + '">' + esc(m.name) + '</span>' + typeChip(m.type) + tags + '</div>'
+        + '<div class="model-info">'
+        +   (isEmbed
+        ?     '<div style="grid-column:span 2"><b>模型ID：</b>' + esc(m.model_id || '未设置') + '</div>'
+        :     '<div><b>模型ID：</b>' + esc(m.model_id || '未设置') + '</div>'
+        +     '<div><b>回复字数：</b>' + (m.max_reply_tokens || 30) + '</div>')
+        +   '<div style="grid-column:span 2"><b>API：</b>' + esc(m.api_url || '') + '</div>'
+        +   '<div style="grid-column:span 2"><b>秘钥：</b>' + (m.api_key ? '********' : '<i style="color:var(--ant-color-text-quaternary)">(未设置)</i>') + '</div>'
+        + '</div>'
+        + reasonHint
+        + '<div class="model-actions">'
+        +   '<div class="switch-group">'
+        +     '<label class="switch"><input type="checkbox" data-bridge=\'{"action":"toggle_enabled","idx":' + i + ',"value":' + (m.enabled ? 'true' : 'false') + '}\'' + (m.enabled ? ' checked' : '') + '><span class="sw-track"></span><span class="sw-label">启用</span></label>'
+        +     (isEmbed ? '' : visionSwHtml + reasonSwHtml)
+        +   '</div>'
+        +   '<div style="display:flex;gap:4px;align-items:center">'
+        +     defBtn
+        +     '<button class="btn btn-text btn-sm" data-bridge=\'{"action":"edit","idx":' + i + '}\'>编辑</button>'
+        +     '<button class="btn btn-text btn-sm btn-danger" data-bridge=\'{"action":"delete","idx":' + i + '}\'>删除</button>'
+        +     '<button class="btn btn-text btn-sm" data-bridge=\'{"action":"copy_key","idx":' + i + '}\'>复制秘钥</button>'
+        +   '</div>'
+        + '</div>'
+        + '</div>';
+    });
+  }
+  document.getElementById('list').innerHTML = html;
+}
+
+function openEditor(idx){
+  state.editing = true; state.idx = idx;
+  var card = document.getElementById('editMask');
+  card.style.display = 'flex';
+  var m;
+  if (idx === null){
+    document.getElementById('editTitle').textContent = '新建模型';
+    // 新建：默认对话模型；是否启用默认 true，能力(视觉/推理)默认 false（主动声明）
+    m = {name:'', model_id:'', api_url:'', api_key:'', type:'chat', enabled:true, vision:false, is_reasoning:false, max_reply_tokens:30, vision_max_reply_tokens:4000};
+  } else {
+    document.getElementById('editTitle').textContent = '编辑模型';
+    m = JSON.parse(JSON.stringify(DATA.models[idx] || {}));
+  }
+  var mtype = m.type === 'embedding' ? 'embedding' : (m.type === 'both' ? 'both' : 'chat');
+  var radio = document.querySelector('input[name="m_type"][value="' + mtype + '"]');
+  if (radio) radio.checked = true;
+  document.getElementById('m_name').value = m.name || '';
+  document.getElementById('m_model_id').value = m.model_id || '';
+  document.getElementById('m_api_url').value = m.api_url || '';
+  document.getElementById('m_api_key').value = m.api_key || '';
+  document.getElementById('m_enabled').checked = !!m.enabled;
+  document.getElementById('m_vision').checked = !!m.vision && mtype !== 'embedding';
+  document.getElementById('m_reason').checked = !!m.is_reasoning && mtype !== 'embedding';
+  document.getElementById('m_max_tokens').value = m.max_reply_tokens || 30;
+  document.getElementById('m_vision_tokens').value = m.vision_max_reply_tokens || 4000;
+  syncTypeUI();
+}
+function closeEditor(){
+  state.editing = false; state.idx = null;
+  document.getElementById('editMask').style.display = 'none';
+}
+function collectValues(){
+  var mtypeEl = document.querySelector('input[name="m_type"]:checked');
+  return {
+    name: document.getElementById('m_name').value,
+    model_id: document.getElementById('m_model_id').value,
+    api_url: document.getElementById('m_api_url').value,
+    api_key: document.getElementById('m_api_key').value,
+    type: mtypeEl ? mtypeEl.value : 'chat',
+    enabled: document.getElementById('m_enabled').checked,
+    vision: document.getElementById('m_vision').checked,
+    is_reasoning: document.getElementById('m_reason').checked,
+    max_reply_tokens: document.getElementById('m_max_tokens').value,
+    vision_max_reply_tokens: document.getElementById('m_vision_tokens').value,
+  };
+}
+/* 模型类型联动：嵌入模型隐藏对话专属输入（能力/回复字数/视觉回复字数/字数建议） */
+function syncTypeUI(){
+  var t = document.querySelector('input[name="m_type"]:checked');
+  var embed = !!(t && t.value === 'embedding');
+  ['row_capability', 'row_max_tokens', 'row_vision_tokens', 'row_tok_suggest'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.style.display = embed ? 'none' : '';
+  });
+}
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var p;
+  try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+  if (p.action === 'add'){ openEditor(null); }
+  else if (p.action === 'edit'){ openEditor(p.idx); }
+  else if (p.action === 'cancel_edit'){ closeEditor(); }
+  else if (p.action === 'save'){ bridge({action:'save', idx: state.idx, values: collectValues()}); }
+  else if (p.action === 'close'){ bridge({action:'close'}); }
+  else { bridge(p); }
+});
+document.addEventListener('change', function(e){
+  var el = e.target;
+  if (!el.dataset || !el.dataset.bridge) return;
+  var p;
+  try { p = JSON.parse(el.getAttribute('data-bridge')); } catch (err) { return; }
+  if (p.action === 'toggle_enabled' || p.action === 'toggle_vision' || p.action === 'toggle_reasoning'){
+    p.value = el.checked;
+    bridge(p);
+  }
+});
+/* 模型类型 radio 切换 → 联动显示/隐藏对话专属项 */
+document.addEventListener('change', function(e){
+  if (e.target && e.target.name === 'm_type'){ syncTypeUI(); }
+});
+renderList();
+</script>
+</body>
+</html>

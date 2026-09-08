@@ -47,22 +47,9 @@ def show_settings_panel(pet, config, pet_view):
     view.addSubview_(bubble_checkbox)
     y -= 35
 
-    # 聊天窗口尺寸
-    size_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(0, y, 100, 25))
-    size_label.setStringValue_("聊天窗口尺寸:")
-    size_label.setBezeled_(False); size_label.setDrawsBackground_(False); size_label.setEditable_(False); size_label.setSelectable_(False)
-    view.addSubview_(size_label)
-    size_popup = AppKit.NSPopUpButton.alloc().initWithFrame_(Foundation.NSMakeRect(110, y-2, 150, 25))
-    size_popup.addItemsWithTitles_(["小", "中", "大"])
-    current_size = pet_settings.get("chat_window_size", "small")
-    if current_size == "medium":
-        size_popup.selectItemAtIndex_(1)
-    elif current_size == "large":
-        size_popup.selectItemAtIndex_(2)
-    else:
-        size_popup.selectItemAtIndex_(0)
-    view.addSubview_(size_popup)
-    y -= 35
+    # 聊天窗口尺寸——V11 项目域批次①移除：物理尺寸改由 config.chat_window 唯一
+    # 决定（默认 1710×1050，关闭时持久化用户拖拽结果，详见 chat_window._build_window）。
+    # 此处保留的宠物大小 / 播放速度 / 气泡颜色 / 名牌文字颜色仍属 pet 维度。
 
     # 宠物大小
     scale_label = AppKit.NSTextField.alloc().initWithFrame_(Foundation.NSMakeRect(0, y, 80, 25))
@@ -138,14 +125,7 @@ def show_settings_panel(pet, config, pet_view):
         pet.badge_enabled = (badge_checkbox.state() == 1)
         pet.bubble_enabled = (bubble_checkbox.state() == 1)
 
-        # 聊天窗口尺寸
-        size_index = size_popup.indexOfSelectedItem()
-        if size_index == 1:
-            pet_settings["chat_window_size"] = "medium"
-        elif size_index == 2:
-            pet_settings["chat_window_size"] = "large"
-        else:
-            pet_settings["chat_window_size"] = "small"
+        # 聊天窗口尺寸已迁移到 config.chat_window（chat_window._build_window / windowWillClose_ 维护）。
 
         bubble_idx = bubble_popup.indexOfSelectedItem()
         bubble_colors = config.get("bubble_colors", [])

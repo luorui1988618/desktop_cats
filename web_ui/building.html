@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>巡游大楼设置</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .opt-row{display:flex;gap:12px}
+  .opt-card{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;
+    padding:16px 10px 14px;border:1px solid var(--ant-color-border);
+    border-radius:var(--ant-border-radius-lg);background:var(--ant-color-bg-container);
+    transition:all .2s;user-select:none}
+  .opt-card:hover{border-color:var(--ant-color-primary)}
+  .opt-card .ic{color:var(--ant-color-text-secondary)}
+  .opt-card .t{font-size:var(--ant-font-size-sm);font-weight:600}
+  .opt-card .d{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);line-height:1.6;
+    text-align:center}
+  .opt-card input{display:none}
+  .opt-card.sel{border-color:var(--ant-color-primary);
+    background:var(--ant-color-primary-bg);box-shadow:0 0 0 2px var(--ant-color-primary-bg)}
+  .opt-card.sel .ic{color:var(--ant-color-primary)}
+  .opt-card.sel .t{color:var(--ant-color-primary-text)}
+
+  .chip-row{display:flex;gap:10px}
+  .chip{width:44px;height:40px;display:flex;align-items:center;justify-content:center;
+    border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+    background:var(--ant-color-bg-container);color:var(--ant-color-text);
+    font-size:var(--ant-font-size);cursor:pointer;transition:all .2s}
+  .chip:hover{border-color:var(--ant-color-primary);color:var(--ant-color-primary)}
+  .chip input{display:none}
+  .chip.sel{background:var(--ant-color-primary);border-color:var(--ant-color-primary);
+    color:#fff}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title">巡游大楼设置</span>
+    <span class="badge">Web UI</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">排布方向</div>
+    <div class="opt-row" id="orientRow">
+      <label class="opt-card">
+        <input type="radio" name="orientation" value="vertical">
+        <span class="ic"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor"
+          stroke-width="1.4" stroke-linecap="round"><path d="M4 3h12v4H4z"/><path d="M6 10h8v3H6z"/><path d="M8 17h4v1H8z"/></svg></span>
+        <span class="t">垂直</span>
+        <span class="d">宠物窗口沿屏幕右侧<br>自上而下排布</span>
+      </label>
+      <label class="opt-card">
+        <input type="radio" name="orientation" value="horizontal">
+        <span class="ic"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor"
+          stroke-width="1.4" stroke-linecap="round"><path d="M3 4h4v12H3z"/><path d="M10 6h3v8h-3z"/><path d="M17 8h1v4h-1z"/></svg></span>
+        <span class="t">水平</span>
+        <span class="d">宠物窗口沿屏幕底部<br>自左而右排布</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">最大楼层数</div>
+    <div class="chip-row" id="chipRow">
+      <label class="chip"><input type="radio" name="max_visible" value="1">1</label>
+      <label class="chip"><input type="radio" name="max_visible" value="2">2</label>
+      <label class="chip"><input type="radio" name="max_visible" value="3">3</label>
+      <label class="chip"><input type="radio" name="max_visible" value="4">4</label>
+      <label class="chip"><input type="radio" name="max_visible" value="5">5</label>
+    </div>
+    <div class="f-hint">同时参与巡游排布的宠物窗口数量上限（当前激活 <b id="activeCount">0</b> 只）。</div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <button class="btn btn-default" id="btnCancel">取消</button>
+  <button class="btn btn-primary" id="btnSave">保存</button>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2000);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行', true); }
+}
+var DATA = window.__PAGE_DATA__ || {};
+
+document.getElementById('activeCount').textContent = DATA.active_count != null ? DATA.active_count : 0;
+var defOri = DATA.orientation === 'horizontal' ? 'horizontal' : 'vertical';
+var defMax = (DATA.max_visible >= 1 && DATA.max_visible <= 5) ? DATA.max_visible : 5;
+function syncSel(){
+  var o = document.querySelector('input[name=orientation]:checked');
+  var m = document.querySelector('input[name=max_visible]:checked');
+  if (!o) { var oo = document.querySelector('input[name=orientation][value="' + defOri + '"]'); if (oo) oo.checked = true; }
+  if (!m) { var mm = document.querySelector('input[name=max_visible][value="' + defMax + '"]'); if (mm) mm.checked = true; }
+  syncSelDisplay();
+}
+function syncSelDisplay(){
+  var o = document.querySelector('input[name=orientation]:checked');
+  var m = document.querySelector('input[name=max_visible]:checked');
+  if (o) defOri = o.value;
+  if (m) defMax = parseInt(m.value, 10);
+  document.querySelectorAll('.opt-card').forEach(function(c){
+    c.classList.toggle('sel', !!c.querySelector('input:checked'));
+  });
+  document.querySelectorAll('.chip').forEach(function(c){
+    c.classList.toggle('sel', !!c.querySelector('input:checked'));
+  });
+}
+document.getElementById('orientRow').addEventListener('change', syncSelDisplay);
+document.getElementById('chipRow').addEventListener('change', syncSelDisplay);
+syncSel();
+
+document.getElementById('btnSave').addEventListener('click', function(){
+  var o = document.querySelector('input[name=orientation]:checked');
+  var m = document.querySelector('input[name=max_visible]:checked');
+  if (!o || !m){ showToast('请选择方向与最大楼层数', true); return; }
+  bridge({action:'save', orientation: o.value, max_visible: parseInt(m.value, 10)});
+});
+document.getElementById('btnCancel').addEventListener('click', function(){
+  bridge({action:'close'});
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') bridge({action:'close'});
+});
+</script>
+</body>
+</html>

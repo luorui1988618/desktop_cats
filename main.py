@@ -4,6 +4,9 @@ warnings.filterwarnings("ignore", message=r".*ObjCPointerWarning.*")
 import os
 import sys
 
+# 在原生崩溃（segmentation fault）时打印 Python 调用栈，便于定位问题
+import faulthandler
+faulthandler.enable()
 
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
 os.environ['SDL_AUDIODRIVER'] = 'dummy'

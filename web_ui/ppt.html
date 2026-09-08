@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>PPT 模板配置</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.wrap{padding:16px 18px 80px}
+.err-note{color:var(--ant-color-error);font-size:var(--ant-font-size-sm);
+  background:var(--ant-color-primary-bg);border-radius:var(--ant-border-radius);
+  padding:10px 14px;margin-bottom:12px;word-break:break-all}
+.field{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}
+.lb{width:88px;flex-shrink:0;padding-top:6px;color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm)}
+.ct{flex:1;min-width:0}
+.filebar input{width:100%;background:var(--ant-color-fill);color:var(--ant-color-text-tertiary);
+  font-size:var(--ant-font-size-xs);font-family:"SF Mono",Menlo,Consolas,monospace}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+
+.lrow{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--ant-border-radius);
+  border:1px solid var(--ant-color-border-secondary);margin-bottom:5px;cursor:pointer;transition:border-color .15s}
+.lrow.sel{border-color:var(--ant-color-primary);background:var(--ant-color-primary-bg)}
+.ldot{width:14px;height:14px;border-radius:4px;flex-shrink:0;border:1px solid rgba(0,0,0,.12)}
+.lname{font-weight:600;font-size:var(--ant-font-size-sm);min-width:120px;max-width:220px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcount{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);flex-shrink:0;width:74px}
+.lkw{flex:1;min-width:120px;height:28px}
+.lrow input.lkw:hover{border-color:var(--ant-color-primary)}
+
+.ph-head,.ph-row{display:grid;grid-template-columns:46px 84px 130px 150px 1fr 210px;gap:4px 10px;
+  align-items:center;padding:4px 6px;font-size:var(--ant-font-size-xs)}
+.ph-head{color:var(--ant-color-text-tertiary);border-bottom:1px solid var(--ant-color-border-secondary);
+  margin-bottom:4px;font-weight:600}
+.ph-row{border-bottom:1px dashed var(--ant-color-border-secondary)}
+.ph-row .c-pos,.ph-row .c-idx{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ant-color-text-secondary)}
+.c-def{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ant-color-text-secondary)}
+.c-kw{height:26px;font-size:var(--ant-font-size-xs)}
+.c-type{color:var(--ant-color-text-tertiary)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <span class="header-title" id="pgTitle">PPT 模板配置</span>
+    <span class="badge">Web UI</span>
+  </div>
+  <div id="err" class="err-note" style="display:none"></div>
+
+  <!-- 模板信息 -->
+  <div class="card">
+    <div class="card-title"><span>模板信息</span><span class="card-sub">ppt_templates/&lt;模板名&gt;/</span></div>
+    <div class="field">
+      <div class="lb">模板名称</div>
+      <div class="ct"><input type="text" id="f_name" placeholder="模板显示名（重命名后需重新上传文件）"></div>
+    </div>
+    <div class="field">
+      <div class="lb">模板文件</div>
+      <div class="ct"><div class="filebar"><input type="text" id="f_file" readonly></div></div>
+    </div>
+    <div class="field" style="margin-bottom:2px">
+      <div class="lb">操作</div>
+      <div class="ct btnrow">
+        <button class="btn btn-primary btn-sm" data-bridge='{"action":"upload"}'>
+          <span class="bicon"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V3.4M4.6 6.8L8 3.4l3.4 3.4"/><path d="M2.5 11.6v2.1h11v-2.1"/></svg></span>上传新文件</button>
+        <button class="btn btn-line btn-sm" data-bridge='{"action":"thumbs"}'>
+          <span class="bicon"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13.7 8a5.7 5.7 0 11-1.9-4.3"/><path d="M13.2 1.8v2.7h-2.7"/></svg></span>刷新缩略图</button>
+        <button class="btn btn-line btn-sm" data-bridge='{"action":"update_ph"}'>
+          <span class="bicon"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.4a4.4 4.4 0 106.2 5.4"/><path d="M5.3 1.8v3h-3"/><path d="M11 11.6a4.4 4.4 0 10-6.2-5.4"/><path d="M10.7 14.2v-3h3"/></svg></span>更新占位符</button>
+        <button class="btn btn-line btn-sm" data-bridge='{"action":"view_folder"}'>
+          <span class="bicon"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4.7c0-.9.7-1.6 1.6-1.6h3l1.8 2h6.1c.9 0 1.6.7 1.6 1.6v6c0 .9-.7 1.6-1.6 1.6H3.4a1.6 1.6 0 01-1.6-1.6z"/></svg></span>查看模板文件夹</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 版式列表 -->
+  <div class="card">
+    <div class="card-title"><span>版式列表</span><span class="card-sub" id="lcnt"></span></div>
+    <div class="f-hint" style="margin-bottom:8px">每行右侧输入框编辑<b>版式匹配关键词</b>（逗号分隔，回车或失焦即保存）。点击某版式可在下方编辑其占位符关键词。</div>
+    <div id="layouts"></div>
+    <div id="noLayout" class="empty" style="display:none">暂无版式数据。点击「更新占位符」从 template.pptx 提取版式结构。</div>
+  </div>
+
+  <!-- 占位符明细 -->
+  <div class="card" id="phCard">
+    <div class="card-title"><span id="phTitle">占位符明细</span></div>
+    <div class="ph-head">
+      <span>索引</span><span>类型</span><span>名称</span><span>位置 L,T · 宽×高(in)</span><span>默认文本</span><span>匹配关键词（可编辑）</span>
+    </div>
+    <div id="phBody"></div>
+    <div id="noPh" class="empty" style="display:none">该版式没有占位符</div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>关闭</button>
+  <span style="flex:1"></span>
+  <button class="btn btn-primary" data-bridge='{"action":"save"}'>保存</button>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+var TYPE_COLORS = {TITLE:'#007aff',BODY:'#34c759',SUBTITLE:'#ff9500',PICTURE:'#af52de',
+  TABLE:'#a2845e',CHART:'#ffcc00',FOOTER:'#8e8e93',SLIDE:'#5ac8fa'};
+function typeColor(t){
+  if (!t) return '#c7c7cc';
+  return TYPE_COLORS[String(t).split(' ')[0].toUpperCase()] || '#c7c7cc';
+}
+
+var DATA = window.__PAGE_DATA__ || {};
+var layouts = DATA.layouts || [];
+var state = {sel: 0};
+if (state.sel >= layouts.length) state.sel = layouts.length ? 0 : -1;
+
+function fillBase(){
+  document.getElementById('pgTitle').textContent = '编辑模板 - ' + (DATA.name || '');
+  document.getElementById('f_name').value = DATA.name || '';
+  document.getElementById('f_file').value = DATA.file || '';
+}
+function renderLayouts(){
+  var el = document.getElementById('layouts');
+  var html = '';
+  layouts.forEach(function(l, i){
+    var thumbBtn = l.thumb
+      ? '<button class="btn btn-text btn-sm" data-bridge=\'{"action":"view_thumb","li":' + i + '}\'>'
+          + '<span class="bicon"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.2" width="12" height="9.6" rx="1.6"/><circle cx="5.6" cy="6.8" r="1.2"/><path d="M2.8 11.6l3.4-3 2.6 2.4 2.4-2.3 2 1.8"/></svg></span>缩略图</button>'
+      : '<span class="tag-pill">无缩略图</span>';
+    html += '<div class="lrow' + (i === state.sel ? ' sel' : '') + '" data-li="' + i + '">'
+      + '<span class="ldot" style="background:' + typeColor(l.ph_type) + '"></span>'
+      + '<span class="lname" title="' + esc(l.layout_name) + '">' + esc(l.layout_name) + '</span>'
+      + '<span class="lcount">' + l.ph_count + ' 占位符</span>'
+      + thumbBtn
+      + '<input class="lkw" type="text" data-kw-l="' + i + '" value="' + esc(l.keywords_str) + '" placeholder="版式关键词，逗号分隔" title="匹配该版式的关键词，逗号分隔">'
+      + '</div>';
+  });
+  el.innerHTML = html;
+  document.getElementById('lcnt').textContent = layouts.length ? '共 ' + layouts.length + ' 个' : '';
+  document.getElementById('noLayout').style.display = layouts.length ? 'none' : '';
+}
+function renderPh(){
+  var card = document.getElementById('phCard');
+  if (state.sel < 0 || !layouts.length){
+    card.style.display = 'none'; return;
+  }
+  card.style.display = '';
+  var l = layouts[state.sel];
+  document.getElementById('phTitle').textContent = '占位符明细：' + l.layout_name;
+  var phs = l.placeholders || [];
+  var html = '';
+  phs.forEach(function(ph, pi){
+    var pos = ph.left_in + ', ' + ph.top_in + ' · ' + ph.w_in + '×' + ph.h_in;
+    html += '<div class="ph-row">'
+      + '<div class="c-idx">' + esc(ph.idx) + '</div>'
+      + '<div class="c-type">' + esc(ph.type) + '</div>'
+      + '<div class="c-name" title="' + esc(ph.name) + '">' + esc(ph.name) + '</div>'
+      + '<div class="c-pos">' + pos + '</div>'
+      + '<div class="c-def" title="' + esc(ph.default_text) + '">' + esc(ph.default_text || '—') + '</div>'
+      + '<input class="c-kw" type="text" data-kw-ph="' + state.sel + '-' + pi + '" value="' + esc(ph.keywords_str) + '" placeholder="匹配关键词，逗号分隔">'
+      + '</div>';
+  });
+  document.getElementById('phBody').innerHTML = html;
+  document.getElementById('noPh').style.display = phs.length ? 'none' : '';
+}
+function renderAll(){
+  fillBase();
+  var err = DATA.error;
+  document.getElementById('err').style.display = err ? '' : 'none';
+  document.getElementById('err').textContent = err || '';
+  renderLayouts();
+  renderPh();
+}
+function collect(){
+  return {name: document.getElementById('f_name').value};
+}
+
+// 关键词输入：change（回车/失焦）即保存
+document.addEventListener('change', function(e){
+  var t = e.target;
+  if (!t || !t.dataset) return;
+  if (t.dataset.kwL !== undefined){
+    var li = parseInt(t.dataset.kwL, 10);
+    if (!isNaN(li)) bridge({action:'kw_layout', li: li, keywords: t.value});
+  } else if (t.dataset.kwPh !== undefined){
+    var p = t.dataset.kwPh.split('-');
+    var li2 = parseInt(p[0], 10), pi = parseInt(p[1], 10);
+    if (!isNaN(li2) && !isNaN(pi)) bridge({action:'kw_ph', li: li2, pi: pi, keywords: t.value});
+  }
+});
+// 点击委托
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (t){
+    var p;
+    try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+    if (p.action === 'save') bridge({action:'save', values: collect()});
+    else bridge(p);
+    return;
+  }
+  // 输入框点击不切换选中
+  if (e.target && (e.target.classList.contains('lkw') || e.target.classList.contains('c-kw'))) return;
+  var row = e.target.closest ? e.target.closest('[data-li]') : null;
+  if (row){
+    var li = parseInt(row.getAttribute('data-li'), 10);
+    if (!isNaN(li) && li !== state.sel){ state.sel = li; renderLayouts(); renderPh(); }
+  }
+});
+
+renderAll();
+</script>
+</body>
+</html>

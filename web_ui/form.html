@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>配置表单</title>
+<style>
+/* ============================================================
+   Ant Design 5.x 设计令牌（--ant-* 变量体系，禁止裸值）
+   ============================================================ */
+:root{
+  --ant-color-primary:#1677ff;
+  --ant-color-primary-bg:#e6f4ff;
+  --ant-color-primary-text:#0958d9;
+  --ant-color-text:rgba(0,0,0,.88);
+  --ant-color-text-secondary:rgba(0,0,0,.65);
+  --ant-color-text-tertiary:rgba(0,0,0,.45);
+  --ant-color-text-quaternary:rgba(0,0,0,.25);
+  --ant-color-border:#d9d9d9;
+  --ant-color-border-secondary:#f0f0f0;
+  --ant-color-fill:#f5f5f5;
+  --ant-color-fill-secondary:rgba(0,0,0,.06);
+  --ant-color-bg-layout:#f5f5f5;
+  --ant-color-bg-container:#ffffff;
+  --ant-color-bg-elevated:#ffffff;
+  --ant-color-error:#ff4d4f;
+  --ant-border-radius:6px;
+  --ant-border-radius-lg:10px;
+  --ant-border-radius-sm:4px;
+  --ant-font-size:14px;
+  --ant-font-size-lg:16px;
+  --ant-font-size-sm:13px;
+  --ant-font-size-xs:12px;
+  --ant-line-height:1.5715;
+  --ant-box-shadow-card:0 1px 2px -2px rgba(0,0,0,.12),0 3px 6px 0 rgba(0,0,0,.08),0 5px 12px 4px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ant-color-primary:#1668dc;
+    --ant-color-primary-bg:#111b26;
+    --ant-color-primary-text:#1668dc;
+    --ant-color-text:rgba(255,255,255,.85);
+    --ant-color-text-secondary:rgba(255,255,255,.65);
+    --ant-color-text-tertiary:rgba(255,255,255,.45);
+    --ant-color-text-quaternary:rgba(255,255,255,.25);
+    --ant-color-border:#424242;
+    --ant-color-border-secondary:#303030;
+    --ant-color-fill:rgba(255,255,255,.12);
+    --ant-color-fill-secondary:rgba(255,255,255,.08);
+    --ant-color-bg-layout:#000000;
+    --ant-color-bg-container:#141414;
+    --ant-color-bg-elevated:#1f1f1f;
+    --ant-box-shadow-card:0 1px 2px -2px rgba(0,0,0,.64),0 3px 6px 0 rgba(0,0,0,.48),0 5px 12px 4px rgba(0,0,0,.36);
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ant-color-bg-layout);
+  color:var(--ant-color-text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:var(--ant-font-size);
+  line-height:var(--ant-line-height);
+  -webkit-font-smoothing:antialiased;
+}
+.container{max-width:760px;margin:0 auto;padding:18px 18px 96px}
+
+/* ============ 顶栏 ============ */
+.header{display:flex;align-items:baseline;gap:10px;margin:2px 4px 14px}
+.header-title{font-size:19px;font-weight:600;letter-spacing:.2px}
+.badge{
+  display:inline-block;padding:1px 8px;border-radius:var(--ant-border-radius-sm);
+  background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);
+  font-size:var(--ant-font-size-xs);line-height:1.8;vertical-align:1px;
+}
+
+/* ============ 卡片 / Section ============ */
+.card{
+  background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);
+  padding:16px 18px 6px;
+  margin-bottom:14px;
+}
+.card-title{font-size:var(--ant-font-size);font-weight:600;margin-bottom:14px;color:var(--ant-color-text)}
+
+/* ============ 表单条目 ============ */
+.form-item{display:flex;gap:14px;margin-bottom:16px}
+.f-label{
+  width:138px;flex-shrink:0;padding-top:5px;
+  color:var(--ant-color-text);font-size:var(--ant-font-size-sm);
+}
+.f-main{flex:1;min-width:0}
+.f-control input[type=text],.f-control input[type=number]{
+  width:100%;height:32px;padding:0 11px;
+  border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+  background:var(--ant-color-bg-container);color:var(--ant-color-text);
+  font-size:var(--ant-font-size-sm);
+  transition:border-color .2s;
+}
+.f-control input:focus{outline:none;border-color:var(--ant-color-primary);box-shadow:0 0 0 2px var(--ant-color-primary-bg)}
+.f-control textarea{
+  width:100%;padding:7px 11px;
+  border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+  background:var(--ant-color-bg-container);color:var(--ant-color-text);
+  font-size:var(--ant-font-size-sm);line-height:1.6;resize:vertical;
+  transition:border-color .2s;
+}
+.f-control textarea:focus{outline:none;border-color:var(--ant-color-primary);box-shadow:0 0 0 2px var(--ant-color-primary-bg)}
+.mono textarea,.mono input[type=text]{
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;
+}
+select.ant-select{
+  width:100%;height:32px;padding:0 8px;
+  border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+  background:var(--ant-color-bg-container);color:var(--ant-color-text);
+  font-size:var(--ant-font-size-sm);
+}
+select.ant-select:focus{outline:none;border-color:var(--ant-color-primary)}
+.f-hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-top:4px;line-height:1.6}
+.f-hint code,.f-note code{
+  background:var(--ant-color-fill);border-radius:var(--ant-border-radius-sm);
+  padding:0 4px;font-family:"SF Mono",Menlo,monospace;font-size:11px;
+}
+
+/* note 整宽说明（只读） */
+.note-item{display:block;margin-bottom:16px}
+.f-note{
+  color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-xs);
+  background:var(--ant-color-fill);border-radius:var(--ant-border-radius);
+  padding:9px 12px;line-height:1.7;white-space:pre-wrap;word-break:break-all;
+}
+.f-note.mono{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:11.5px}
+.f-note.plain{background:transparent;padding:2px 0;color:var(--ant-color-text-tertiary)}
+.f-note b{color:var(--ant-color-text)}
+
+/* ============ 文件/目录行 ============ */
+.pickrow{display:flex;gap:8px}
+.pickrow input[type=text]{
+  flex:1;height:32px;padding:0 11px;min-width:0;
+  border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+  background:var(--ant-color-fill);color:var(--ant-color-text);
+  font-size:var(--ant-font-size-sm);
+}
+.pickrow input[type=text].mono{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12px}
+
+/* ============ Switch ============ */
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;height:32px}
+.switch input{display:none}
+.sw-track{
+  width:40px;height:22px;border-radius:11px;background:var(--ant-color-text-quaternary);
+  position:relative;transition:background .2s;flex-shrink:0;
+}
+.sw-track::after{
+  content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+  background:#fff;transition:transform .2s;
+}
+.switch input:checked + .sw-track{background:var(--ant-color-primary)}
+.switch input:checked + .sw-track::after{transform:translateX(18px)}
+.sw-label{color:var(--ant-color-text);font-size:var(--ant-font-size-sm)}
+
+/* ============ 按钮 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:4px 14px;border-radius:var(--ant-border-radius);
+  font-size:var(--ant-font-size-sm);line-height:1.8;cursor:pointer;
+  border:1px solid transparent;user-select:none;white-space:nowrap;
+  transition:all .2s ease;background:transparent;
+}
+.btn-primary{background:var(--ant-color-primary);color:#fff}
+.btn-primary:hover{opacity:.88}
+.btn-default{background:var(--ant-color-bg-container);border-color:var(--ant-color-border);color:var(--ant-color-text)}
+.btn-default:hover{border-color:var(--ant-color-primary);color:var(--ant-color-primary)}
+.btn-sm{padding:2px 12px;font-size:var(--ant-font-size-xs);line-height:1.9}
+
+/* ============ 底部操作条（吸底） ============ */
+.actionbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:10;
+  display:flex;justify-content:flex-end;gap:10px;
+  padding:10px 22px;
+  background:var(--ant-color-bg-layout);
+  border-top:1px solid var(--ant-color-border-secondary);
+}
+
+/* ============ Toast ============ */
+.toast{
+  position:fixed;left:50%;bottom:64px;transform:translateX(-50%);
+  background:rgba(0,0,0,.85);color:#fff;
+  padding:8px 16px;border-radius:var(--ant-border-radius);
+  font-size:var(--ant-font-size-sm);opacity:0;pointer-events:none;
+  transition:opacity .25s ease;z-index:99;max-width:80%;
+}
+.toast.show{opacity:1}
+.toast.error{background:#a8071a}
+
+@media (max-width:560px){
+  .form-item{flex-direction:column;gap:6px}
+  .f-label{width:auto;padding-top:0}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title" id="pageTitle">配置</span>
+    <span class="badge">Web UI</span>
+  </div>
+  <div id="sections"><div style="color:var(--ant-color-text-tertiary);text-align:center;padding:60px 0;font-size:var(--ant-font-size-sm)">加载中…</div></div>
+</div>
+<div class="actionbar">
+  <button class="btn btn-default" id="btnCancel" data-bridge='{"action":"cancel"}'>取消</button>
+  <button class="btn btn-primary" id="btnSave" data-bridge='{"action":"save"}'>保存</button>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+
+/* ============ 桥接 ============ */
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text;
+  el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(action){
+  var msg = JSON.stringify(action);
+  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge){
+    window.webkit.messageHandlers.bridge.postMessage(msg);
+  } else {
+    showToast('此页面需在桌面应用内运行');
+  }
+}
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function attrSafe(s){ return esc(s); }
+
+/* ============ 控件渲染 ============ */
+function renderControl(f){
+  var k = f.key;
+  var type = f.type;
+  if (type === 'switch'){
+    return '<label class="switch">'
+      + '<input type="checkbox" data-k="' + attrSafe(k) + '"' + (f.value ? ' checked' : '') + '>'
+      + '<span class="sw-track"></span><span class="sw-label">' + esc(f.label) + '</span></label>';
+  }
+  if (type === 'select'){
+    var opts = (f.options || []).map(function(o){
+      return '<option value="' + attrSafe(o.value) + '"' + (String(o.value) === String(f.value) ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+    }).join('');
+    return '<select class="ant-select" data-k="' + attrSafe(k) + '">' + opts + '</select>';
+  }
+  if (type === 'textarea'){
+    var rows = f.rows || 4;
+    return '<textarea data-k="' + attrSafe(k) + '" rows="' + rows + '" placeholder="' + attrSafe(f.placeholder || '') + '">' + esc(f.value) + '</textarea>';
+  }
+  if (type === 'file' || type === 'dir'){
+    var kind = type === 'dir' ? 'dir' : (f.kind || 'file');
+    var btnText = type === 'dir' ? '选择目录…' : '选择文件…';
+    return '<div class="pickrow">'
+      + '<input type="text" data-k="' + attrSafe(k) + '"' + (f.mono ? ' class="mono"' : '') + ' value="' + attrSafe(f.value) + '" spellcheck="false">'
+      + '<button class="btn btn-default btn-sm" data-bridge=\'' + attrSafe(JSON.stringify({action:'pick', key:k, kind:kind})) + '\'>' + btnText + '</button>'
+      + '</div>';
+  }
+  var num = type === 'number';
+  return '<input type="' + (num ? 'number' : 'text') + '" data-k="' + attrSafe(k) + '"'
+    + (f.mono ? ' class="mono"' : '')
+    + ' value="' + attrSafe(f.value) + '" placeholder="' + attrSafe(f.placeholder || '') + '"'
+    + (num && f.min !== undefined ? ' min="' + f.min + '"' : '')
+    + (num && f.max !== undefined ? ' max="' + f.max + '"' : '')
+    + (num && f.step ? ' step="' + f.step + '"' : '')
+    + '>';
+}
+
+function renderItem(f){
+  var type = f.type;
+  if (type === 'note'){
+    var monoCls = f.mono ? ' mono' : '';
+    var plainCls = f.plain ? ' plain' : '';
+    return '<div class="form-item note-item"><div class="f-note' + monoCls + plainCls + '">' + (f.text || '') + '</div></div>';
+  }
+  var labelHtml = '';
+  if (type !== 'switch'){
+    labelHtml = '<div class="f-label">' + esc(f.label || '') + '</div>';
+  }
+  var hintHtml = f.hint ? '<div class="f-hint">' + f.hint + '</div>' : '';
+  return '<div class="form-item">'
+    + labelHtml
+    + '<div class="f-main">'
+    +   '<div class="f-control' + (f.mono ? ' mono' : '') + '">' + renderControl(f) + '</div>'
+    +   hintHtml
+    + '</div>'
+    + '</div>';
+}
+
+/* ============ 总渲染 ============ */
+var SCHEMA = window.__FORM_SCHEMA__ || {title:'配置', sections:[]};
+function renderForm(){
+  document.getElementById('pageTitle').textContent = SCHEMA.title || '配置';
+  var html = '';
+  (SCHEMA.sections || []).forEach(function(sec){
+    var body = (sec.fields || []).map(renderItem).join('');
+    if (sec.title){
+      html += '<div class="card"><div class="card-title">' + esc(sec.title) + '</div>' + body + '</div>';
+    } else {
+      html += '<div class="card">' + body + '</div>';
+    }
+  });
+  document.getElementById('sections').innerHTML = html;
+}
+window.renderForm = renderForm;
+
+/* ============ 收集控件值 ============ */
+function collectValues(){
+  var values = {};
+  document.querySelectorAll('[data-k]').forEach(function(el){
+    var k = el.getAttribute('data-k');
+    if (el.type === 'checkbox'){ values[k] = el.checked; }
+    else { values[k] = el.value; }
+  });
+  return values;
+}
+
+/* ============ 文件选择回填 ============ */
+function fillPick(key, path){
+  var el = document.querySelector('[data-k="' + key + '"]');
+  if (el){ el.value = path; }
+}
+window.fillPick = fillPick;
+
+/* ============ 事件委托 ============ */
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var payload;
+  try { payload = JSON.parse(t.getAttribute('data-bridge')); }
+  catch (err) { return; }
+  if (payload.action === 'save'){
+    payload = {action:'save', values: collectValues()};
+  }
+  bridge(payload);
+});
+
+/* 首次渲染（数据可能尚未注入） */
+renderForm();
+</script>
+</body>
+</html>

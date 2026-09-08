@@ -106,7 +106,8 @@ class Pet:
             try:
                 img = pygame.image.load(photo_path)
                 self.original_frames = [img]
-            except:
+            except Exception as e:
+                print(f"[WARN] 宠物静态图加载失败，已用占位图: {photo_path} -> {e}")
                 self.original_frames = [self._create_placeholder()]
         else:
             self.original_frames = [self._create_placeholder()]
@@ -386,7 +387,7 @@ def get_chinese_freetype_font(size):
                 test_rect = font.get_rect('中')
                 if test_rect.width > 0:
                     break
-            except:
+            except Exception:
                 font = None
     if font is None:
         font = pygame.freetype.SysFont("PingFang SC", size)

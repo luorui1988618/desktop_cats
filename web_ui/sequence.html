@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="NcfkWN5g62xPDfmsHIFg79">
+<head data-page-node-id="rSEQkIkgBAFEj4hXgbtMv5">
+<meta charset="UTF-8" data-page-node-id="NmAtvJrKENCYfEOUYEB60f">
+<title>动作序列管理</title>
+<link rel="stylesheet" href="common.css" data-page-node-id="hIwe04McGLcH1CIuukCmNq">
+<style>
+  .container{max-width:1060px}
+  .toolbar{display:flex;align-items:center;gap:12px;margin:2px 4px 16px;flex-wrap:wrap}
+  .toolbar .tt{font-size:15px;font-weight:600}
+  .toolbar .hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+  .seq-card{background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);box-shadow:var(--ant-box-shadow-card);
+    padding:14px 16px;margin-bottom:12px;}
+  .seq-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .seq-name{font-size:var(--ant-font-size);font-weight:600}
+  .seq-meta{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+  .seq-acts{margin-left:auto;display:flex;gap:6px}
+  .steps-preview{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center}
+  .step-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ant-color-fill);
+    border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+    padding:2px 10px;font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary)}
+  .step-chip b{color:var(--ant-color-primary-text);font-weight:600}
+  .step-conn{display:inline-flex;align-items:center;color:var(--ant-color-text-tertiary);
+    font-size:var(--ant-font-size-xs);line-height:1;padding:0 3px;user-select:none;font-weight:400}
+  .seq-empty{color:var(--ant-color-text-quaternary);font-size:var(--ant-font-size-sm);padding:6px 2px}
+  .empty{padding:48px 0;text-align:center;color:var(--ant-color-text-tertiary)}
+
+  /* 编辑弹层 */
+  .ed-mask{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.4);
+    display:flex;align-items:center;justify-content:center}
+  .ed-dialog{width:min(880px,95vw);height:min(680px,90vh);display:flex;flex-direction:column;
+    background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);box-shadow:var(--ant-box-shadow-card);overflow:hidden}
+  .ed-head{display:flex;align-items:center;gap:10px;padding:12px 18px;flex-shrink:0;
+    border-bottom:1px solid var(--ant-color-border-secondary)}
+  .ed-title{font-size:var(--ant-font-size);font-weight:600}
+  .ed-x{margin-left:auto;border:none;background:transparent;color:var(--ant-color-text-tertiary);
+    font-size:18px;cursor:pointer;padding:0 6px;line-height:1}
+  .ed-x:hover{color:var(--ant-color-text)}
+  .ed-body{flex:1;overflow:auto;padding:10px 18px;min-height:0}
+  .ed-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ant-color-border-secondary)}
+  /* 「次数=0」= 无限循环：outline 画虚线（不占盒模型空间），保持 padding/margin 与普通行一致，
+     idx/动作下拉/次数输入框/删除按钮 等所有字段在列上严格对齐 */
+  .ed-row.infinite{outline:1px dashed var(--ant-color-primary);outline-offset:-1px;background:var(--ant-color-primary-bg)}
+  .ed-row.infinite .cnt-hint{color:var(--ant-color-primary);font-weight:600}
+  .ed-row.infinite input[type=number]{border-color:var(--ant-color-primary)}
+  .ed-row .idx{width:24px;color:var(--ant-color-text-quaternary);font-size:var(--ant-font-size-xs);text-align:center;flex-shrink:0}
+  .ed-row .drag-handle{cursor:grab;color:var(--ant-color-text-quaternary);font-size:14px;line-height:1;
+    user-select:none;padding:2px 6px;border-radius:var(--ant-border-radius);flex-shrink:0;}
+  .ed-row .drag-handle:hover{color:var(--ant-color-primary);background:var(--ant-color-fill-secondary)}
+  .ed-row .drag-handle:active{cursor:grabbing}
+  .ed-row.dragging{opacity:.45;background:var(--ant-color-primary-bg)}
+  .ed-row.drag-over{box-shadow:inset 0 2px 0 0 var(--ant-color-primary)}
+  .ed-row select.ant-select{flex:1;min-width:0;height:32px}
+  .ed-row .cnt-label{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);flex-shrink:0}
+  .ed-row input[type=number]{width:74px;height:32px;flex-shrink:0}
+  .ed-row .cnt-hint{color:var(--ant-color-text-quaternary);font-size:var(--ant-font-size-xs);flex-shrink:0;white-space:nowrap}
+  .ed-row .row-acts{display:flex;gap:4px;flex-shrink:0}
+  .ed-foot{display:flex;align-items:center;gap:8px;padding:10px 18px;flex-shrink:0;
+    border-top:1px solid var(--ant-color-border-secondary);background:var(--ant-color-bg-layout)}
+  .ed-foot .sp{flex:1}
+  .ed-hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+
+  /* 翻页条（Ant Design 5.x Pagination 风格：白底圆角，激活态主色填充） */
+  .pager{display:flex;align-items:center;justify-content:center;gap:6px;
+    margin:18px 0 4px;flex-wrap:wrap}
+  .pager .pg-summary{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-right:4px}
+  .pager button{min-width:32px;height:32px;padding:0 10px;border:1px solid var(--ant-color-border);
+    background:var(--ant-color-bg-container);color:var(--ant-color-text);
+    border-radius:var(--ant-border-radius);font-size:var(--ant-font-size-sm);cursor:pointer;
+    transition:border-color .2s,color .2s,background .2s}
+  .pager button:hover:not(:disabled):not(.pg-active){
+    border-color:var(--ant-color-primary);color:var(--ant-color-primary)}
+  .pager button:disabled{border-color:var(--ant-color-border-secondary);
+    color:var(--ant-color-text-quaternary);background:var(--ant-color-fill-tertiary);cursor:not-allowed}
+  .pager .pg-active{border-color:var(--ant-color-primary);background:var(--ant-color-primary);
+    color:#fff;font-weight:600;cursor:default}
+  .pager .pg-ellipsis{display:inline-flex;align-items:center;justify-content:center;
+    min-width:32px;height:32px;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);
+    user-select:none}
+</style>
+</head>
+<body data-page-node-id="Mn43vDEpQojrXDwzfxCpFg">
+<div class="container" data-page-node-id="0xIUU1pMGjBEm26P3lFvLo">
+  <div class="header" data-page-node-id="DiLLV8XqgFOEDDyrYk4UTj">
+    <span class="header-title" id="pageTitle" data-page-node-id="h0RHcJFLBteLAExl3m3HTm">动作序列管理</span>
+  </div>
+
+  <div class="toolbar" data-page-node-id="thNF5Cwj7swXVqXPqok6A0">
+    <button class="btn btn-primary" id="btnAdd" data-page-node-id="AuE8v5zAbpGRX6yuy8g1hS">+ 新增序列</button>
+    <span class="hint" data-page-node-id="cXoAYOCjNjN5D1ig3CDXcO">序列决定宠物在空闲时的动作循环；「次数」为该步骤的播放频次。</span>
+  </div>
+
+  <div id="seqList" data-page-node-id="wjDwbVekEWr40ACRAAbDHe"></div>
+  <div class="empty" id="tEmpty" style="display:none" data-page-node-id="xD9a3MI8DU4xXLbPZBqOWC">暂无动作序列，点击「新增序列」创建</div>
+  <div class="pager" id="pager" style="display:none" data-page-node-id="g8KQvZ3nP6bT2cR1sMf0aN"></div>
+</div>
+
+<!-- 重命名弹层 -->
+<div class="ed-mask" id="renMask" style="display:none;z-index:160" data-page-node-id="vy2FD8JKR4PgB5kzkwXn8P">
+  <div class="ed-dialog" style="width:min(440px,92vw);height:auto" data-page-node-id="J7dwT7jNMrcYgYq03q7wEk">
+    <div class="ed-head" data-page-node-id="PX4lTrxix0pBBSP73LHVkR">
+      <span class="ed-title" data-page-node-id="DKCec4taatFw02bf6EaXeK">重命名序列</span>
+      <button class="ed-x" id="renClose" title="关闭" data-page-node-id="NCfkTFTZ4QlrZmdxIofnL6">×</button>
+    </div>
+    <div style="padding:14px 18px" data-page-node-id="rYdcpmfw4P3KflIR9RDO3z">
+      <div class="form-item" data-page-node-id="FptqD1BZUE5nmvhRFjw5rz">
+        <div class="f-label" data-page-node-id="GxBLOHyg4UYHYddrLzLXoj">序列名称</div>
+        <div class="f-main" data-page-node-id="AG77BQj9SQ5e7NsVaVvgQD"><input type="text" id="renInput" maxlength="40" data-page-node-id="oIZvkd7331MWAmHTNz4Rwz"></div>
+      </div>
+    </div>
+    <div class="ed-foot" data-page-node-id="NxDmXCn1PBCyJJ5il8K3Di">
+      <span class="sp" data-page-node-id="WEhdgtNOeNXBmbEDZcvDC5"></span>
+      <button class="btn btn-default" id="btnRenCancel" data-page-node-id="wQEcF4QFBoACqGH0cPHULv">取消</button>
+      <button class="btn btn-primary" id="btnRenOk" data-page-node-id="Uo3XaXcFBYBfRnRVWbeiyP">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑步骤弹层 -->
+<div class="ed-mask" id="edMask" style="display:none" data-page-node-id="3QSTy0i1EYho1r1uQG0y7e">
+  <div class="ed-dialog" data-page-node-id="rOWae6ZZuwig1hhADkjbOw">
+    <div class="ed-head" data-page-node-id="H22cqR7BYXkY1KIhv8ITQq">
+      <span class="ed-title" data-page-node-id="YopRWgjZtG29EflUxEtJju">编辑步骤 <span id="edName" style="font-weight:400;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm)" data-page-node-id="U3rhoICCiBOBop9zHp2uvV"></span></span>
+      <button class="ed-x" id="edClose" title="关闭" data-page-node-id="1LJSDpBpxWsIdzFIoS4MyU">×</button>
+    </div>
+    <div class="ed-body" id="edBody" data-page-node-id="0FVwTSwbniwOKMj0B5AtMy"></div>
+    <div class="ed-foot" data-page-node-id="LYzKU0ubgskVNxgVhekoD4">
+      <button class="btn btn-line btn-sm" id="btnAddRow" data-page-node-id="ygiGgBLhFchULxNO2qFDUE">+ 添加步骤</button>
+      <span class="ed-hint" data-page-node-id="eoghlSE3DZwuCYaIP0uKGB">播放顺序：从上到下；按住左侧 ≡ 拖动调整次序</span>
+      <span class="sp" data-page-node-id="9xFJAKr6BzYbok4VDzR3pH"></span>
+      <button class="btn btn-default" id="btnEdCancel" data-page-node-id="J2DRE6ANeICJUOcTZx8LEI">取消</button>
+      <button class="btn btn-primary" id="btnEdSave" data-page-node-id="3iDAaCD3qhAfGxAE0dUofX">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" data-page-node-id="iX1WmdcOU8eQkmDxxcEyCK"></div>
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行', true); }
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+var DATA = window.__PAGE_DATA__ || {};
+var SEQS = [], ACTIONS = [];
+var PAGE_SIZE = 5;   /* 每页显示序列数（截图要求每页 5 个） */
+var PAGE = 1;        /* 当前页号（1-indexed） */
+
+/* ---------- 序列卡片（每页 PAGE_SIZE 个 + 翻页条） ---------- */
+function renderSeqs(p){
+  p = p || {};
+  SEQS = p.seqs || [];
+  ACTIONS = p.actions || [];
+  var box = document.getElementById('seqList');
+  var empty = document.getElementById('tEmpty');
+  var pager = document.getElementById('pager');
+  box.innerHTML = '';
+  if (p.display_name){
+    document.getElementById('pageTitle').textContent = '动作序列管理 - ' + p.display_name;
+  }
+  if (!SEQS.length){ empty.style.display = 'block'; pager.style.display = 'none'; return; }
+  empty.style.display = 'none';
+  /* 夹紧 PAGE：被删空/越界时回退到上一页，避免卡在空白页 */
+  var maxPage = Math.max(1, Math.ceil(SEQS.length / PAGE_SIZE));
+  if (PAGE > maxPage) PAGE = maxPage;
+  if (PAGE < 1) PAGE = 1;
+  var start = (PAGE - 1) * PAGE_SIZE;
+  var end = Math.min(start + PAGE_SIZE, SEQS.length);
+  /* 仅渲染当前页切片，传给按钮的 data-i 也用「全局索引」，新增/重命名/删除/编辑均按全局 idx 操作 */
+  for (var gi = start; gi < end; gi++){
+    (function(i, seq){
+    var preview = '';
+    if (!seq.steps || !seq.steps.length){
+      preview = '<div class="seq-empty">（空序列：点击「编辑」添加步骤）</div>';
+    } else {
+      var arr = [];
+      seq.steps.forEach(function(s){
+        var cnt = (s.count || 0);
+        var cntText = cnt > 0 ? ('×' + cnt) : '×无限';
+        arr.push('<span class="step-chip"><span>' + esc(s.action) + '</span>' +
+          '<b>' + cntText + '</b></span>');
+      });
+      preview = '<div class="steps-preview">' + arr.join('<span class="step-conn">→</span>') + '</div>';
+    }
+    var card = document.createElement('div');
+    card.className = 'seq-card';
+    card.innerHTML =
+      '<div class="seq-head">' +
+        '<span class="seq-name">' + esc(seq.name) + '</span>' +
+        '<span class="seq-meta">' + (seq.steps ? seq.steps.length : 0) + ' 步 · 第 ' + (i + 1) + ' / ' + SEQS.length + ' 个</span>' +
+        '<span class="seq-acts">' +
+          '<button class="btn btn-line btn-sm" data-act="edit" data-i="' + i + '">编辑</button>' +
+          '<button class="btn btn-line btn-sm" data-act="rename" data-i="' + i + '">改名</button>' +
+          '<button class="btn btn-line btn-sm btn-danger" data-act="delete" data-i="' + i + '">删除</button>' +
+        '</span>' +
+      '</div>' + preview;
+    box.appendChild(card);
+    })(gi, SEQS[gi]);
+  }
+  renderPager();
+}
+
+/* ---------- 翻页条（Ant Design 5.x 风格：上一页/页码/下一页 + 总数提示） ---------- */
+function renderPager(){
+  var pager = document.getElementById('pager');
+  if (SEQS.length <= PAGE_SIZE){ pager.style.display = 'none'; return; }
+  var max = Math.ceil(SEQS.length / PAGE_SIZE);
+  var start = (PAGE - 1) * PAGE_SIZE;
+  var end = Math.min(start + PAGE_SIZE, SEQS.length);
+
+  function btn(label, target, disabled, active){
+    if (active) return '<button class="pg-active" disabled>' + esc(label) + '</button>';
+    if (disabled) return '<button disabled>' + esc(label) + '</button>';
+    return '<button data-goto="' + target + '">' + esc(label) + '</button>';
+  }
+  function dots(){ return '<span class="pg-ellipsis">•••</span>'; }
+
+  var parts = ['<span class="pg-summary">共 ' + SEQS.length + ' 个 · 当前 ' + (start + 1) + '-' + end + '</span>'];
+  parts.push(btn('上一页', PAGE - 1, PAGE <= 1, false));
+  /* 总页 ≤ 7 全展开；>7 折叠：1 … lo..hi … N */
+  if (max <= 7){
+    for (var i = 1; i <= max; i++) parts.push(btn(String(i), i, false, i === PAGE));
+  } else {
+    parts.push(btn('1', 1, false, PAGE === 1));
+    var lo = Math.max(2, PAGE - 1);
+    var hi = Math.min(max - 1, PAGE + 1);
+    if (lo > 2) parts.push(dots());
+    for (var j = lo; j <= hi; j++) parts.push(btn(String(j), j, false, j === PAGE));
+    if (hi < max - 1) parts.push(dots());
+    parts.push(btn(String(max), max, false, PAGE === max));
+  }
+  parts.push(btn('下一页', PAGE + 1, PAGE >= max, false));
+  pager.innerHTML = parts.join('');
+  pager.style.display = 'flex';
+  /* 翻页事件：点击 data-goto 切页，重渲染列表（不动 SEQS 本体） */
+  pager.querySelectorAll('button[data-goto]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var p = parseInt(b.getAttribute('data-goto'), 10);
+      if (p && p !== PAGE){
+        PAGE = p;
+        renderSeqs({seqs: SEQS, actions: ACTIONS, display_name: (DATA.display_name || '')});
+      }
+    });
+  });
+}
+
+/* ---------- 改名（自建输入弹层：WKWebView 无 prompt 支持） ---------- */
+var REN_IDX = -1;
+function askRename(idx, oldName){
+  REN_IDX = idx;
+  document.getElementById('renInput').value = oldName || '';
+  document.getElementById('renMask').style.display = 'flex';
+  document.getElementById('renInput').focus();
+}
+function closeRename(){
+  document.getElementById('renMask').style.display = 'none';
+}
+
+/* ---------- 编辑步骤 ---------- */
+var ED_IDX = -1;
+var ED_STEPS = [];   /* [{action, count}] */
+function openEditor(idx){
+  ED_IDX = idx;
+  var seq = SEQS[idx];
+  if (!seq) return;
+  document.getElementById('edName').textContent = seq.name || '';
+  ED_STEPS = (seq.steps || []).map(function(s){ return {action: s.action, count: s.count}; });
+  if (!ED_STEPS.length) ED_STEPS.push({action: (ACTIONS[0] || ''), count: 1});
+  document.getElementById('edMask').style.display = 'flex';
+  renderRows();
+}
+function closeEditor(){
+  document.getElementById('edMask').style.display = 'none';
+}
+function renderRows(){
+  var body = document.getElementById('edBody');
+  body.innerHTML = '';
+  ED_STEPS.forEach(function(st, i){
+    var row = document.createElement('div');
+    /* 「次数=0」= 无限循环，加 .infinite 让该行用 dashed 边框与其他步骤视觉区分 */
+    var cnt0 = (Number(st.count) || 0) === 0;
+    row.className = cnt0 ? 'ed-row infinite' : 'ed-row';
+    /* 动作下拉：可用动作 + 当前值不在列表时保留展示 */
+    var opts = ACTIONS.map(function(a){
+      return '<option value="' + esc(a) + '"' + (a === st.action ? ' selected' : '') + '>' + esc(a) + '</option>';
+    }).join('');
+    if (ACTIONS.indexOf(st.action) < 0 && st.action){
+      opts = '<option value="' + esc(st.action) + '" selected disabled>（缺失动作）' + esc(st.action) + '</option>' + opts;
+    }
+    row.innerHTML =
+      '<span class="idx">' + (i + 1) + '</span>' +
+      '<span class="drag-handle" draggable="true" title="拖动排序">≡</span>' +
+      '<select class="ant-select" data-k="act">' + opts + '</select>' +
+      '<span class="cnt-label">次数</span>' +
+      '<input type="number" min="0" max="999" step="1" value="' + esc(st.count) + '" data-k="cnt">' +
+      '<span class="cnt-hint" title="0 表示无限循环">0=无限</span>' +
+      '<span class="row-acts">' +
+        '<button class="btn btn-line btn-sm btn-danger" data-r="del" title="删除该步骤">删除</button>' +
+      '</span>';
+    body.appendChild(row);
+    /* 「次数」实时响应：用户在 input 里把数字从 1 改到 0（或反过来）时，立即切 .infinite，
+       不必等保存/重开弹层才看到 dashed 边框变化 */
+    var cntInput = row.querySelector('input[data-k=cnt]');
+    if (cntInput) cntInput.addEventListener('input', function(){
+      var is0 = (parseInt(cntInput.value, 10) || 0) === 0;
+      row.classList.toggle('infinite', is0);
+    });
+  });
+}
+function readRows(){
+  var rows = document.querySelectorAll('#edBody .ed-row');
+  var out = [];
+  rows.forEach(function(r){
+    var a = r.querySelector('select[data-k=act]');
+    var c = r.querySelector('input[data-k=cnt]');
+    if (a && c) out.push({action: a.value, count: parseInt(c.value, 10) || 0});
+  });
+  return out;
+}
+
+/* ---------- 桥接回推 ---------- */
+window.applyData = function(p){ renderSeqs(p); };
+
+/* ---------- 事件 ---------- */
+document.getElementById('seqList').addEventListener('click', function(e){
+  var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
+  if (!btn) return;
+  var act = btn.getAttribute('data-act');
+  var i = parseInt(btn.getAttribute('data-i'), 10);
+  if (act === 'edit'){
+    openEditor(i);
+  } else if (act === 'rename'){
+    var old = SEQS[i] ? SEQS[i].name : '';
+    askRename(i, old);
+  } else if (act === 'delete'){
+    bridge({action:'delete', idx: i});   /* Python 侧 _confirm_sheet */
+  }
+});
+document.getElementById('btnAdd').addEventListener('click', function(){
+  bridge({action:'add_seq'});
+});
+document.getElementById('btnRenOk').addEventListener('click', function(){
+  var name = document.getElementById('renInput').value;
+  bridge({action:'rename', idx: REN_IDX, name: name || ''});
+  closeRename();
+});
+document.getElementById('btnRenCancel').addEventListener('click', closeRename);
+document.getElementById('renClose').addEventListener('click', closeRename);
+document.getElementById('renMask').addEventListener('click', function(e){
+  if (e.target === this) closeRename();
+});
+document.getElementById('renInput').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') document.getElementById('btnRenOk').click();
+});
+document.getElementById('btnAddRow').addEventListener('click', function(){
+  ED_STEPS.push({action: (ACTIONS[0] || ''), count: 1});
+  renderRows();
+});
+document.getElementById('edBody').addEventListener('click', function(e){
+  var btn = e.target.closest ? e.target.closest('button[data-r]') : null;
+  if (!btn) return;
+  var rows = Array.prototype.slice.call(document.querySelectorAll('#edBody .ed-row'));
+  var idx = rows.indexOf(btn.closest('.ed-row'));
+  var op = btn.getAttribute('data-r');
+  ED_STEPS = readRows();
+  if (op === 'del'){
+    ED_STEPS.splice(idx, 1);
+    if (!ED_STEPS.length) ED_STEPS.push({action: (ACTIONS[0] || ''), count: 1});
+  }
+  renderRows();
+});
+
+/* ---------- 拖动排序（HTML5 DnD，与 colors.html 一致：只拖手柄） ---------- */
+var ED_DND = {from:-1};
+var edBody = document.getElementById('edBody');
+function edRowFromTarget(t){
+  while (t && t !== edBody && !(t.classList && t.classList.contains('ed-row'))) t = t.parentNode;
+  return (t && t !== edBody) ? t : null;
+}
+edBody.addEventListener('dragstart', function(e){
+  var row = edRowFromTarget(e.target);
+  if (!row || !e.target.classList.contains('drag-handle')) return; // 只允许手柄拖动
+  ED_DND.from = Array.prototype.indexOf.call(edBody.querySelectorAll('.ed-row'), row);
+  row.classList.add('dragging');
+  try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(ED_DND.from)); } catch(_e){}
+});
+edBody.addEventListener('dragover', function(e){
+  e.preventDefault(); // 允许 drop
+  try { e.dataTransfer.dropEffect = 'move'; } catch(_e){}
+  var row = edRowFromTarget(e.target);
+  if (row) row.classList.add('drag-over');
+});
+edBody.addEventListener('dragleave', function(e){
+  var row = edRowFromTarget(e.target);
+  if (row) row.classList.remove('drag-over');
+});
+edBody.addEventListener('drop', function(e){
+  e.preventDefault();
+  var toRow = edRowFromTarget(e.target);
+  if (ED_DND.from < 0 || !toRow) return;
+  var rowsNow = edBody.querySelectorAll('.ed-row');
+  var to = Array.prototype.indexOf.call(rowsNow, toRow);
+  // drop 到目标行下半部 → 视为放到其后面
+  var r = toRow.getBoundingClientRect();
+  if (e.clientY > r.top + r.height / 2) to = to + 1;
+  if (to > ED_DND.from) to = to - 1;
+  // 同步当前表单值到 ED_STEPS，避免被拖动行未触发的 input 事件丢改
+  ED_STEPS = readRows();
+  if (to === ED_DND.from) return;
+  var moved = ED_STEPS.splice(ED_DND.from, 1)[0];
+  ED_STEPS.splice(to, 0, moved);
+  renderRows();
+});
+edBody.addEventListener('dragend', function(){
+  edBody.querySelectorAll('.dragging,.drag-over').forEach(function(el){
+    el.classList.remove('dragging','drag-over');
+  });
+  ED_DND.from = -1;
+});
+document.getElementById('btnEdSave').addEventListener('click', function(){
+  var steps = readRows();
+  bridge({action:'save_steps', idx: ED_IDX, steps: steps});
+  closeEditor();
+});
+document.getElementById('btnEdCancel').addEventListener('click', closeEditor);
+document.getElementById('edClose').addEventListener('click', closeEditor);
+document.getElementById('edMask').addEventListener('click', function(e){
+  if (e.target === this) closeEditor();
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape'){ closeEditor(); closeRename(); }
+});
+
+renderSeqs(DATA);
+</script>
+</body>
+</html>

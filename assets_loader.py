@@ -59,7 +59,7 @@ def load_sequences(pet_system_name):
                 seqs = data.get("sequences", [])
                 if seqs:
                     return seqs
-        except:
+        except Exception:
             pass
     old_seq_file = os.path.join(ASSETS_DIR, pet_system_name, "sequence.txt")
     if os.path.exists(old_seq_file):
@@ -76,12 +76,14 @@ def load_sequences(pet_system_name):
                             count = int(parts[1].strip())
                             if count >= 0:
                                 steps.append((action, count))
-                        except: pass
+                        except Exception as e:
+                            print(f"[WARN] 动作序列行解析跳过: {line!r} ({e})")
                 if steps:
                     default_seq = {"name": "默认", "steps": steps}
                     save_sequences(pet_system_name, [default_seq])
                     return [default_seq]
-        except: pass
+        except Exception as e:
+            print(f"[WARN] 动作序列文件读取失败，使用默认序列: {e}")
     default_steps = [("小狗睡觉", 10), ("小狗起床", 1), ("小狗站立", 0)]
     default_seq = {"name": "默认", "steps": default_steps}
     save_sequences(pet_system_name, [default_seq])
@@ -105,7 +107,8 @@ def load_frames(action_name, pet_system_name):
         try:
             img = pygame.image.load(filename)
             frames.append(img)
-        except: pass
+        except Exception as e:
+            print(f"[WARN] 帧图片加载失败，跳过: {filename} ({e})")
         i += 1
     if not frames:
         frames.append(pygame.Surface((50, 50), pygame.SRCALPHA))

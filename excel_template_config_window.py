@@ -12,8 +12,6 @@ from config import load_config, save_config
 class ExcelTemplateConfigWindow(AppKit.NSWindow):
     def initWithTemplate_row_(self, template, row):
         import traceback
-        # print(f"[DEBUG] ExcelTemplateConfigWindow.initWithTemplate_row_ 被调用")
-        # print(f"[DEBUG] template={template.get('name') if template else 'None'}, row={row}")
         try:
             self = objc.super(ExcelTemplateConfigWindow, self).initWithContentRect_styleMask_backing_defer_(
                 Foundation.NSMakeRect(0, 0, 600, 520),
@@ -22,7 +20,6 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
                 False
             )
             if self is None:
-                # print("[DEBUG] super init 返回 None")
                 return None
 
             self.template = template
@@ -30,13 +27,10 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
             self.setTitle_(f"⚙️ Excel 模板配置：{template.get('name', '未命名')}")
             self.setReleasedWhenClosed_(False)
 
-            # print("[DEBUG] 开始构建 UI")
             self._buildUI()
-            # print("[DEBUG] UI 构建完成")
 
             self.center()
             self.makeKeyAndOrderFront_(None)
-            # print("[DEBUG] 窗口显示完成")
             return self
         except Exception as e:
             print(f"[ERROR] ExcelTemplateConfigWindow 初始化失败: {e}")
@@ -192,7 +186,11 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
         # 规则面板（默认展开）
         self.rule_panel = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(margin, y - 10, 680, 140))
         self.rule_panel.setWantsLayer_(True)
-        self.rule_panel.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.96, 1.0).CGColor())
+        _rule_bg = AppKit.NSColor.colorWithWhite_alpha_(0.96, 1.0)
+        if not hasattr(self, '_retained_nscolors'):
+            self._retained_nscolors = []
+        self._retained_nscolors.append(_rule_bg)
+        self.rule_panel.layer().setBackgroundColor_(_rule_bg.CGColor())
         self.rule_panel.layer().setCornerRadius_(6)
         self.rule_panel.layer().setBorderWidth_(0.5)
         self.rule_panel.layer().setBorderColor_(AppKit.NSColor.lightGrayColor().CGColor())
@@ -370,6 +368,11 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
         if not sheets:
             return y + 30
 
+        # 当前选中的 Sheet（缺省第一个）
+        current_sheet_name = getattr(self, 'current_sheet_name', None)
+        if not current_sheet_name or current_sheet_name not in sheets:
+            current_sheet_name = list(sheets.keys())[0]
+
         # 创建 Tab 按钮
         tab_width = 80
         tab_padding = 5
@@ -384,16 +387,15 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
             tab_btn.setTarget_(self)
             tab_btn.setAction_("switchSheetTab:")
             tab_btn.setRepresentedObject_(sheet_name)
-            if idx == 0:
+            if sheet_name == current_sheet_name:
                 tab_btn.setWantsLayer_(True)
                 tab_btn.layer().setBackgroundColor_(AppKit.NSColor.controlAccentColor().CGColor())
             content.addSubview_(tab_btn)
             self.tab_buttons.append(tab_btn)
             tab_x += tab_width + tab_padding
 
-        # 渲染第一个 Sheet 的内容
-        first_sheet_name = list(sheets.keys())[0]
-        y = self._render_sheet_content(content, x, y + 40, sheets[first_sheet_name], first_sheet_name)
+        # 渲染当前选中 Sheet 的内容
+        y = self._render_sheet_content(content, x, y + 40, sheets[current_sheet_name], current_sheet_name)
 
         return y
 
@@ -472,7 +474,11 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
             # 区域卡片背景
             card = AppKit.NSView.alloc().initWithFrame_(Foundation.NSMakeRect(x + 10, y - 5, 660, card_height))
             card.setWantsLayer_(True)
-            card.layer().setBackgroundColor_(AppKit.NSColor.colorWithWhite_alpha_(0.98, 1.0).CGColor())
+            _card_bg = AppKit.NSColor.colorWithWhite_alpha_(0.98, 1.0)
+            if not hasattr(self, '_retained_nscolors'):
+                self._retained_nscolors = []
+            self._retained_nscolors.append(_card_bg)
+            card.layer().setBackgroundColor_(_card_bg.CGColor())
             card.layer().setCornerRadius_(6)
             card.layer().setBorderWidth_(0.3)
             card.layer().setBorderColor_(AppKit.NSColor.lightGrayColor().CGColor())
@@ -694,6 +700,8 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
     # Tab 切换
     def switchSheetTab_(self, sender):
         sheet_name = sender.representedObject()
+        # 记录当前选中的 Sheet，供 _render_sheet_tabs 重建时保持
+        self.current_sheet_name = sheet_name
         # 重置所有 Tab 按钮颜色
         for btn in getattr(self, 'tab_buttons', []):
             btn.setWantsLayer_(True)
@@ -704,7 +712,7 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
 
         # 重新渲染对应 Sheet 的内容
         # 需要重新构建内容区域，简化实现：重新构建整个窗口
-        self._rebuild_ui()
+        self._rebuildUI()
 
     def saveAction_(self, sender):
         """保存模板配置到 templates_meta.json"""
@@ -889,7 +897,6 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
 
     def _refresh_input_fields(self):
         """刷新输入字段显示区域"""
-        # print("[DEBUG] 刷新输入字段显示...")
         content = self.contentView()
         if content:
             for sub in content.subviews():
@@ -899,7 +906,6 @@ class ExcelTemplateConfigWindow(AppKit.NSWindow):
 
     def _rebuildUI(self):
         """重新构建整个窗口内容"""
-        # print("[DEBUG] _rebuildUI 被调用")
         content = self.contentView()
         if not content:
             return

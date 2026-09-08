@@ -22,8 +22,8 @@
       ],
       "chat_window_size": "small"
     },
-    "window_x": 1442.0,
-    "window_y": -148.0
+    "window_x": 1280.0,
+    "window_y": 300.0
   },
   {
     "display_name": "小狗",
@@ -48,8 +48,8 @@
       ],
       "chat_window_size": "small"
     },
-    "window_x": 553.0,
-    "window_y": -55.0
+    "window_x": 1280.0,
+    "window_y": 711.0
   },
   {
     "display_name": "小咪",
@@ -58,8 +58,8 @@
     "window_x": 1280.0,
     "window_y": 710.0,
     "settings": {
-      "scale": 0.09519490599632263,
-      "animation_speed": 0.4000000059604645,
+      "scale": 0.1,
+      "animation_speed": 0.4,
       "random_move": false,
       "show_mood": false,
       "badge_enabled": false,
@@ -70,11 +70,11 @@
         255
       ],
       "badge_text_color": [
-        0,
-        100,
-        0
+        173,
+        216,
+        230
       ],
-      "chat_window_size": "small"
+      "chat_window_size": "large"
     }
   }
 ]

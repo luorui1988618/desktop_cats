@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>颜色配置</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .drag-handle{cursor:grab;color:var(--ant-color-text-quaternary);font-size:14px;line-height:1;
+    user-select:none;padding:2px 6px;border-radius:var(--ant-border-radius);flex-shrink:0;}
+  .drag-handle:hover{color:var(--ant-color-primary);background:var(--ant-color-fill-secondary)}
+  .drag-handle:active{cursor:grabbing}
+  .row.dragging{opacity:.45;background:var(--ant-color-primary-bg)}
+  .row.drag-over{box-shadow:inset 0 2px 0 0 var(--ant-color-primary)}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-title" id="pageTitle">颜色配置</span>
+    <span class="badge">Web UI</span>
+  </div>
+  <div class="card" id="editCard" style="display:none">
+    <div class="card-title">
+      <span id="editTitle">添加颜色</span>
+      <span class="row-meta" id="editHint"></span>
+    </div>
+    <div class="form-item">
+      <div class="f-label">名称</div>
+      <div class="f-main"><input type="text" id="editName" placeholder="颜色名称（如 主调蓝）"></div>
+    </div>
+    <div class="form-item">
+      <div class="f-label">颜色</div>
+      <div class="f-main">
+        <div class="color-picker-row">
+          <input type="color" id="editColor" value="#808080">
+          <div class="rgb-group">
+            <input type="number" id="editR" min="0" max="255" value="128"><span>R</span>
+            <input type="number" id="editG" min="0" max="255" value="128"><span>G</span>
+            <input type="number" id="editB" min="0" max="255" value="128"><span>B</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+      <button class="btn btn-default" id="editCancel" data-bridge='{"action":"cancel_edit"}'>取消</button>
+      <button class="btn btn-primary" id="editSave" data-bridge='{"action":"save_edit"}'>保存</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>颜色列表</span>
+      <button class="btn btn-primary btn-sm" id="btnAdd" data-bridge='{"action":"add"}'>+ 添加颜色</button>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<div class="actionbar">
+  <button class="btn btn-default" data-bridge='{"action":"close"}'>关闭</button>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2000);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行'); }
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function rgb2hex(r,g,b){function h(n){var s=(+n).toString(16);return s.length<2?'0'+s:s;}return '#' + h(r) + h(g) + h(b);}
+function hex2rgb(hx){
+  hx = hx.replace('#','');
+  if (hx.length === 3) hx = hx.split('').map(function(c){return c+c;}).join('');
+  return [parseInt(hx.substr(0,2),16), parseInt(hx.substr(2,2),16), parseInt(hx.substr(4,2),16)];
+}
+var DATA = window.__PAGE_DATA__ || {items:[]};
+var state = {editing:false, idx:null};
+function renderList(){
+  document.getElementById('pageTitle').textContent =
+    DATA.key === 'bubble_colors' ? '气泡颜色' : (DATA.key === 'badge_text_colors' ? '名牌文字颜色' : '颜色配置');
+  var html = '';
+  if (!DATA.items || !DATA.items.length){
+    html = '<div class="empty">暂无颜色，点击右上「+ 添加颜色」开始</div>';
+  } else {
+    DATA.items.forEach(function(c, i){
+      var rgb = c.rgb || [128,128,128];
+      html += '<div class="row" data-idx="' + i + '">'
+        + '<span class="drag-handle" draggable="true" title="拖动排序">≡</span>'
+        + '<span class="swatch" style="background:rgb('+rgb[0]+','+rgb[1]+','+rgb[2]+')"></span>'
+        + '<span class="row-name">' + esc(c.name) + '</span>'
+        + '<span class="row-meta">(' + rgb[0] + ', ' + rgb[1] + ', ' + rgb[2] + ')</span>'
+        + '<span class="row-actions">'
+        +   '<button class="btn btn-text btn-sm" data-bridge=\'{"action":"edit","idx":' + i + '}\'>编辑</button>'
+        +   '<button class="btn btn-text btn-sm btn-danger" data-bridge=\'{"action":"delete","idx":' + i + '}\'>删除</button>'
+        + '</span></div>';
+    });
+  }
+  document.getElementById('list').innerHTML = html;
+}
+function renderEdit(){
+  var card = document.getElementById('editCard');
+  if (!state.editing){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  var v;
+  if (state.idx === null){
+    document.getElementById('editTitle').textContent = '添加颜色';
+    v = {name:'', rgb:[128,128,128]};
+  } else {
+    document.getElementById('editTitle').textContent = '编辑颜色';
+    v = JSON.parse(JSON.stringify(DATA.items[state.idx] || {name:'', rgb:[128,128,128]}));
+  }
+  document.getElementById('editName').value = v.name;
+  var rgb = v.rgb || [128,128,128];
+  document.getElementById('editColor').value = rgb2hex(rgb[0], rgb[1], rgb[2]);
+  document.getElementById('editR').value = rgb[0];
+  document.getElementById('editG').value = rgb[1];
+  document.getElementById('editB').value = rgb[2];
+}
+function bindColorSync(){
+  var color = document.getElementById('editColor');
+  var r = document.getElementById('editR'), g = document.getElementById('editG'), b = document.getElementById('editB');
+  color.addEventListener('input', function(){
+    var arr = hex2rgb(color.value);
+    r.value = arr[0]; g.value = arr[1]; b.value = arr[2];
+  });
+  function syncPicker(){
+    var rv = Math.max(0, Math.min(255, parseInt(r.value)||0));
+    var gv = Math.max(0, Math.min(255, parseInt(g.value)||0));
+    var bv = Math.max(0, Math.min(255, parseInt(b.value)||0));
+    color.value = rgb2hex(rv, gv, bv);
+  }
+  [r,g,b].forEach(function(el){ el.addEventListener('input', syncPicker); });
+}
+function collectEditValues(){
+  return {
+    name: document.getElementById('editName').value,
+    rgb: [
+      parseInt(document.getElementById('editR').value)||0,
+      parseInt(document.getElementById('editG').value)||0,
+      parseInt(document.getElementById('editB').value)||0,
+    ]
+  };
+}
+/* ---------- 拖拽排序（HTML5 DnD，只拖手柄，不干扰按钮点击） ---------- */
+var DnD = {from:-1, to:-1};
+var listEl = document.getElementById('list');
+function rowFromTarget(t){
+  while (t && t !== listEl && !t.hasAttribute('data-idx')) t = t.parentNode;
+  return t !== listEl ? t : null;
+}
+listEl.addEventListener('dragstart', function(e){
+  var row = rowFromTarget(e.target);
+  if (!row || !e.target.classList.contains('drag-handle')) return; // 只允许手柄拖动
+  DnD.from = parseInt(row.getAttribute('data-idx'), 10);
+  row.classList.add('dragging');
+  try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(DnD.from)); } catch(_e){}
+});
+listEl.addEventListener('dragover', function(e){
+  e.preventDefault(); // 允许 drop
+  try { e.dataTransfer.dropEffect = 'move'; } catch(_e){}
+  var row = rowFromTarget(e.target);
+  if (row) row.classList.add('drag-over');
+});
+listEl.addEventListener('dragleave', function(e){
+  var row = rowFromTarget(e.target);
+  if (row) row.classList.remove('drag-over');
+});
+listEl.addEventListener('drop', function(e){
+  e.preventDefault();
+  var toRow = rowFromTarget(e.target);
+  if (DnD.from < 0 || !toRow) return;
+  var to = parseInt(toRow.getAttribute('data-idx'), 10);
+  // drop 到目标行下半部 → 视为放到其后面
+  var r = toRow.getBoundingClientRect();
+  if (e.clientY > r.top + r.height / 2) to = to + 1;
+  if (to > DnD.from) to = to - 1;
+  var arr = DATA.items.map(function(x){return x;});
+  var moved = arr.splice(DnD.from, 1)[0];
+  arr.splice(to, 0, moved);
+  if (DnD.from !== to){
+    DATA.items = arr;
+    renderList();
+    bridge({action:'reorder', items: DATA.items.map(function(c){return {name:c.name, rgb:c.rgb};})});
+  }
+});
+listEl.addEventListener('dragend', function(e){
+  listEl.querySelectorAll('.dragging,.drag-over').forEach(function(el){ el.classList.remove('dragging','drag-over'); });
+  DnD.from = -1;
+});
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var p;
+  try { p = JSON.parse(t.getAttribute('data-bridge')); } catch (err) { return; }
+  if (p.action === 'add'){ state.editing = true; state.idx = null; renderEdit(); }
+  else if (p.action === 'edit'){ state.editing = true; state.idx = p.idx; renderEdit(); }
+  else if (p.action === 'cancel_edit'){ state.editing = false; renderEdit(); }
+  else if (p.action === 'save_edit'){ bridge({action:'save_edit', idx: state.idx, values: collectEditValues()}); }
+  // 删除确认放在 Python 侧（win._confirm_sheet）——
+  // WKWebView 未实现 UIDelegate 时 JS confirm() 恒返回 false，消息根本发不出去
+  else if (p.action === 'delete'){ bridge({action:'delete', idx: p.idx}); }
+  else if (p.action === 'close'){ bridge({action:'close'}); }
+  else { bridge(p); }
+});
+renderList();
+bindColorSync();
+</script>
+</body>
+</html>

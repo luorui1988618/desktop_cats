@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="WQqCTBEyAoreEYvnKudaDM">
+<head data-page-node-id="3dEGGM2saQMerg7CJMVIw3">
+<meta charset="UTF-8" data-page-node-id="xCCOzubG6aUzNjJoXAVBoT">
+<title>记忆库</title>
+<link rel="stylesheet" href="common.css" data-page-node-id="CKW4RTEsgSuxeaMutVUwk3">
+<style>
+/* ===== 顶部状态行 + 搜索（保持原行为） ===== */
+.mem-status{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:var(--ant-font-size-sm);
+  color:var(--ant-color-text-secondary);margin-bottom:4px}
+.mem-status b{color:var(--ant-color-text)}
+.badge-on{display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-xs);line-height:1.9;background:rgba(82,196,26,.12);color:#389e0d}
+.badge-off{display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-xs);line-height:1.9;background:var(--ant-color-fill-secondary);
+  color:var(--ant-color-text-tertiary)}
+.filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.search-input{flex:1;min-width:240px}
+.filter-row select{height:32px;border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius-sm);
+  padding:0 24px 0 11px;font-size:var(--ant-font-size-sm);background:var(--ant-color-bg-container);
+  color:var(--ant-color-text);cursor:pointer;appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%238C8C8C' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4 6.5 8 10.5l4-4'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center}
+.filter-row select:focus{outline:none;border-color:var(--ant-color-primary)}
+.filter-row select:hover{border-color:var(--ant-color-primary-hover)}
+.filter-row .btn{height:32px}
+.filter-row .btn-sm{height:24px}
+
+/* ===== 主布局：左树 + 右详情 =====
+ * 页面自适应（2026-09-07）：记忆库窗口尺寸改为与聊天同源（默认 1710×1050，min 800×600），
+ * 需撑满窗口宽高，不能被 common.css 的 .container{max-width:780px;margin:0 auto} 卡死。
+ * 用 .page-memory 前缀避免影响其他 Web 页面。垂直用 flex 列让 树/详情 填满剩余高度；
+ * 树改为 360px 侧边栏（窗口够宽），detail 自然撑开。 */
+.page-memory, .page-memory body{height:100%}
+.page-memory .container{max-width:none;height:100vh;display:flex;flex-direction:column;
+  padding:12px 20px 14px;margin:0}
+.page-memory .container > .header{flex:0 0 auto;margin:0 2px 10px}
+.page-memory .container > .card{flex:0 0 auto;margin-bottom:12px}
+.page-memory .mem-layout{flex:1;min-height:0;display:flex;gap:14px;align-items:stretch}
+.page-memory .mem-tree{flex:0 0 360px;min-width:0;max-height:none;
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  background:var(--ant-color-bg-container);padding:10px 8px;overflow-y:auto}
+.page-memory .mem-detail{flex:1;min-width:0;max-height:none;
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+  background:var(--ant-color-bg-container);padding:14px 18px;overflow-y:auto}
+@media (max-width: 760px){
+  .page-memory .container{height:auto;min-height:100vh}
+  .page-memory .mem-layout{flex-direction:column}
+  .page-memory .mem-tree{flex:0 0 auto;max-height:300px;width:100%}
+}
+
+/* ===== 树节点 ===== */
+.tree-node{cursor:pointer;user-select:none}
+.tree-row{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-sm);color:var(--ant-color-text);transition:background .12s}
+.tree-row:hover{background:var(--ant-color-fill-quaternary)}
+.tree-row.l1{font-weight:600;color:var(--ant-color-text)}
+.tree-row.l2{font-weight:500}
+.tree-row .chev{width:14px;height:14px;display:inline-block;flex:0 0 14px;transition:transform .15s;color:var(--ant-color-text-tertiary)}
+.tree-row.expanded .chev{transform:rotate(90deg)}
+.tree-row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree-row .count{flex:0 0 auto;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);font-variant-numeric:tabular-nums}
+.tree-row .layer-chip{display:inline-flex;align-items:center;padding:0 7px;border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-xs);line-height:1.8;background:var(--ant-color-fill-secondary);color:var(--ant-color-text-secondary);
+  flex:0 0 auto}
+.tree-children{padding-left:14px;display:none}
+.tree-children.expanded{display:block}
+.tree-leaf{padding:3px 8px 3px 24px;font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary);
+  border-radius:var(--ant-border-radius-sm);cursor:pointer;display:flex;gap:6px;align-items:baseline;transition:background .12s}
+.tree-leaf:hover{background:var(--ant-color-fill-quaternary);color:var(--ant-color-text)}
+.tree-leaf.selected{background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text)}
+.tree-leaf .meta{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);margin-left:auto;white-space:nowrap;
+  font-family:"SF Mono",Menlo,Consolas,monospace}
+.tree-leaf.selected .meta{color:var(--ant-color-primary-text);opacity:.75}
+.tree-empty{padding:6px 8px;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+
+/* ===== 右栏结果列表（语义检索 / 浏览） =====
+ * 行容器配色按 score 三档区段化（防「一整块蓝」）：
+ *   card-hi    ≥0.5  浅蓝底 + 主色左条（强命中）
+ *   card-mid   ≥0.3  白底   + 警告橙左条（弱相关）
+ *   card-lo    <0.3  白底   + 灰左条   + 文字降级（兜底）
+ * 浏览行无 score → 不附加 card-*，仍走默认白底。
+ * score 数字 inline span 的色彩 + hover 详细说明保留。 */
+.res-note{font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary);margin:0 0 8px}
+.res-card{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;
+  border:1px solid var(--ant-color-border-secondary);
+  border-left:3px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius);margin-bottom:8px;
+  background:var(--ant-color-bg-container);cursor:pointer;
+  transition:border-color .12s,background .12s}
+.res-card:hover{border-color:var(--ant-color-primary-hover);
+  border-left-color:var(--ant-color-primary-hover)}
+.res-card.card-hi{background:var(--ant-color-primary-bg);
+  border-color:#bae0ff;border-left-color:var(--ant-color-primary)}
+.res-card.card-mid{background:rgba(250,173,20,.07);
+  border-color:#ffd591;border-left-color:var(--ant-color-warning)}
+.res-card.card-lo{background:var(--ant-color-bg-container);
+  border-color:var(--ant-color-border-secondary);
+  border-left-color:var(--ant-color-border-secondary);
+  color:var(--ant-color-text-secondary)}
+.res-card.card-lo .res-title{color:var(--ant-color-text-secondary);font-weight:500}
+/* 弱相关折叠区（混合检索断档以下，默认收起，点开找回） */
+.weak-fold{margin:2px 0 8px}
+.weak-toggle{width:100%;display:block;text-align:left;padding:6px 10px;
+  background:var(--ant-color-bg-container);
+  border:1px dashed var(--ant-color-border);border-radius:var(--ant-border-radius);
+  color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm);
+  cursor:pointer;transition:border-color .12s,color .12s}
+.weak-toggle:hover{border-color:var(--ant-color-primary-hover);color:var(--ant-color-primary)}
+.weak-note{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  padding:4px 10px 6px;border-left:2px solid var(--ant-color-border-secondary);
+  margin:4px 0 6px;line-height:1.55}
+.weak-body{margin-top:2px}
+.res-card.selected{border-color:var(--ant-color-primary);
+  border-left-color:var(--ant-color-primary);
+  background:var(--ant-color-primary-bg);color:var(--ant-color-text)}
+.res-main{flex:1;min-width:0}
+.res-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.res-title{font-size:var(--ant-font-size);font-weight:600;color:var(--ant-color-text)}
+.chip{display:inline-flex;align-items:center;padding:0 7px;border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-xs);line-height:1.8;white-space:nowrap}
+/* hit 标识（混合检索召回来源）：
+   hit-both=双路命中（词面+向量，断档切割 = 强命中），
+   hit-vec =仅向量召回（断档以下，可能含 score 较高但词面未命中），
+   hit-kw  =仅关键词召回（极少见，词面命中但不在向量 top30）。 */
+.chip.hit-both{background:var(--ant-color-primary-bg);color:var(--ant-color-primary);border:1px solid var(--ant-color-primary-border)}
+.chip.hit-vec{background:var(--ant-color-fill-tertiary);color:var(--ant-color-text-tertiary);border:1px solid var(--ant-color-border-secondary)}
+.chip.hit-kw{background:var(--ant-color-purple-1);color:var(--ant-color-purple-7);border:1px solid var(--ant-color-purple-3)}
+/* 层级是分类元信息：中性灰 outline chip，不占强调色（蓝留给选中行与高分数字） */
+.chip.layer{background:var(--ant-color-fill-secondary);color:var(--ant-color-text-secondary)}
+.chip.candidate{background:rgba(250,173,20,.14);color:#d48806}
+.chip.confirmed{background:rgba(82,196,26,.12);color:#389e0d}
+.chip.rejected{background:var(--ant-color-fill-secondary);color:var(--ant-color-text-tertiary)}
+.chip.archived{background:rgba(22,119,255,.10);color:#1677ff}
+.res-meta{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);margin-top:2px;
+  font-family:"SF Mono",Menlo,Consolas,monospace}
+.res-text{font-size:var(--ant-font-size);color:var(--ant-color-text);line-height:1.6;
+  margin-top:5px;white-space:pre-wrap;word-break:break-word;max-height:150px;overflow-y:auto}
+.res-text.dim{color:var(--ant-color-text-tertiary)}
+.empty-hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);
+  text-align:center;padding:28px 0}
+/* 真正的「正文」容器（profile/experience/project_cand.body.text）
+   修复前误用 .empty-hint 导致文本颜色淡、居中、上下留白 28px，看着像占位。 */
+.mem-content{margin-top:14px;padding:12px 14px;background:var(--ant-color-fill-quaternary);
+  border-left:3px solid var(--ant-color-primary);border-radius:var(--ant-border-radius-sm);
+  color:var(--ant-color-text);font-size:var(--ant-font-size);line-height:1.75;
+  white-space:pre-wrap;word-break:break-word}
+.mem-content-label{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+  margin:14px 0 6px;letter-spacing:.04em;text-transform:uppercase}
+.inc{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);padding-left:8px}
+/* score 区间上色（语义检索行）：≥0.5 主色蓝（强命中）/ ≥0.3 警告橙（弱相关）/ <0.3 中性灰 */
+.score-val{cursor:help;border-bottom:1px dotted currentColor}
+.score-hi{color:var(--ant-color-primary);font-weight:600}
+.score-mid{color:var(--ant-color-warning);font-weight:600}
+.score-lo{color:var(--ant-color-text-secondary)}
+.score-tip{color:var(--ant-color-text-tertiary);margin-left:2px;cursor:help}
+/* 命中机制 = 旁注性说明文字：中性浅灰底、无蓝条（不抢结果行焦点） */
+.res-engine{margin:6px 0 12px;padding:8px 12px;background:var(--ant-color-fill-quaternary);
+  border-radius:var(--ant-border-radius-sm);
+  font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);line-height:1.7}
+.res-engine code{font-family:"SF Mono",Menlo,Consolas,monospace;background:var(--ant-color-fill-secondary);
+  padding:1px 5px;border-radius:3px}
+
+/* ===== 右详情预览（选中条目） ===== */
+.detail-title{font-size:var(--ant-font-size-lg);font-weight:600;color:var(--ant-color-text);margin:0}
+.detail-meta{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);margin:6px 0 12px;
+  font-family:"SF Mono",Menlo,Consolas,monospace}
+.detail-body{font-size:var(--ant-font-size);color:var(--ant-color-text);line-height:1.65}
+.detail-body pre{margin:0;padding:10px 12px;background:var(--ant-color-fill-secondary);
+  border-radius:var(--ant-border-radius);overflow-x:auto;white-space:pre-wrap;word-break:break-word;
+  font-family:"SF Mono",Menlo,Consolas,monospace;font-size:var(--ant-font-size-sm);line-height:1.6}
+.detail-body .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:8px;font-size:var(--ant-font-size-sm)}
+.detail-body .kv .k{color:var(--ant-color-text-tertiary)}
+.detail-body .kv .v{color:var(--ant-color-text)}
+.chat-msg{margin:8px 0;padding:8px 12px;border-radius:var(--ant-border-radius);font-size:var(--ant-font-size-sm)}
+.chat-msg.user{background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);margin-left:36px}
+.chat-msg.assistant{background:var(--ant-color-fill-secondary);color:var(--ant-color-text);margin-right:36px}
+.chat-msg.system{background:var(--ant-color-fill-quaternary);color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+.chat-msg .role{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);margin-bottom:4px;text-transform:uppercase}
+.chat-msg .content{white-space:pre-wrap;word-break:break-word}
+.detail-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.detail-toolbar .btn-sm{height:24px}
+.detail-error{color:#cf1322;font-size:var(--ant-font-size-sm);margin:8px 0}
+
+/* ===== Markdown 详情渲染（2026-09-07） ===== */
+.detail-body h1,.detail-body h2,.detail-body h3,.detail-body h4{color:var(--ant-color-text);font-weight:600;line-height:1.45;margin:16px 0 8px}
+.detail-body h1{font-size:20px;border-bottom:1px solid var(--ant-color-border-secondary);padding-bottom:6px}
+.detail-body h2{font-size:18px}
+.detail-body h3{font-size:var(--ant-font-size)}
+.detail-body h4{font-size:var(--ant-font-size-sm)}
+.detail-body p{margin:8px 0;line-height:1.75}
+.detail-body ul,.detail-body ol{margin:8px 0;padding-left:26px;line-height:1.75}
+.detail-body li{margin:3px 0}
+.detail-body ul ul,.detail-body ol ol,.detail-body ul ol,.detail-body ol ul{margin:4px 0}
+.detail-body blockquote{margin:10px 0;padding:8px 14px;border-left:3px solid var(--ant-color-primary);
+  background:var(--ant-color-primary-bg);border-radius:0 var(--ant-border-radius) var(--ant-border-radius) 0}
+.detail-body blockquote>:first-child{margin-top:0}
+.detail-body blockquote>:last-child{margin-bottom:0}
+.detail-body hr{border:0;border-top:1px solid var(--ant-color-border-secondary);margin:14px 0}
+.detail-body strong{color:var(--ant-color-text);font-weight:600}
+.detail-body em{font-style:italic}
+.detail-body del{color:var(--ant-color-text-tertiary);text-decoration:line-through}
+.detail-body a{color:var(--ant-color-primary);text-decoration:none;border-bottom:1px dashed var(--ant-color-primary);transition:background .12s}
+.detail-body a:hover{background:var(--ant-color-primary-bg)}
+.detail-body code{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:.92em;
+  padding:1px 6px;background:var(--ant-color-fill-secondary);border-radius:var(--ant-border-radius-sm);color:var(--ant-color-text)}
+.detail-body pre{margin:10px 0;padding:10px 12px;background:#1e1e1e;color:#e6e6e6;
+  border-radius:var(--ant-border-radius);overflow-x:auto;white-space:pre;tab-size:2;line-height:1.55}
+.detail-body pre code{padding:0;background:transparent;color:inherit;border-radius:0;font-size:var(--ant-font-size-sm)}
+.detail-body pre code.lang-text::before,.detail-body pre code[class*=lang-]::before{display:none}
+.detail-body table.md-tbl{width:100%;border-collapse:collapse;margin:12px 0;font-size:var(--ant-font-size-sm)}
+.detail-body table.md-tbl th,.detail-body table.md-tbl td{
+  border:1px solid var(--ant-color-border-secondary);padding:7px 12px;text-align:left;vertical-align:top;line-height:1.6}
+.detail-body table.md-tbl th{background:var(--ant-color-fill-secondary);font-weight:600;color:var(--ant-color-text)}
+.detail-body table.md-tbl tbody tr:nth-child(2n){background:var(--ant-color-fill-quaternary)}
+</style>
+</head>
+<body class="page-memory" data-page-node-id="fjmGMZHT5uuVaULzD7z7g0">
+<div class="container" data-page-node-id="lG2lets5m0XSE7qOvmBJQg">
+  <div class="header" data-page-node-id="9d1v3ArQWpdVtJoNOwIAdw">
+    <span class="header-title" data-page-node-id="qho87AndmPcQUn8WD1Xim7">记忆库</span>
+    <span class="badge" id="pathBadge" data-page-node-id="S3K2p1B1kvSkUcP3QsW1oQ">L1/L2/L3 三层记忆 · ChromaDB</span>
+  </div>
+
+  <div class="card" data-page-node-id="ZD2P9npgFLqxxHQzgHIEHD">
+    <div class="mem-status" id="statLine" data-page-node-id="emKg6Ed0cPCLym1Ogn4Jhk"></div>
+    <div class="filter-row" data-page-node-id="uq2w5UT8ScJlYRPWavFkRH">
+      <input id="q" class="search-input" type="text"
+             placeholder="语义搜索：如「上次聊了猫粮花费」「项目候选里关于归档的讨论」…" data-page-node-id="OCwHd9PiVZFMYNy4tcBSCE">
+      <select id="fLayer" style="width:120px" data-page-node-id="yYRzAPAq1xjFtE7aHMouVQ"></select>
+      <select id="fPet" style="width:96px" data-page-node-id="Md2wermyp9VrgnfKRHdUPj"><option value="" data-page-node-id="jA38PAT54KjHWJkaBuNSc6">全部宠物</option></select>
+      <select id="fProj" style="width:150px" data-page-node-id="QfLghFwBLrFxF3Qj96V0gR"><option value="" data-page-node-id="LW2aXFHPzctwzRObjum7Tq">全部项目</option></select>
+      <button class="btn btn-primary" id="btnSearch" data-page-node-id="ZoDIfqEX6m3B7qq8eCn78G">语义搜索</button>
+      <button class="btn btn-line" id="btnClearSearch" data-page-node-id="CL4rSrc5rch0p9vJL0qJ2A" title="清空搜索框与结果">× 搜索</button>
+      <button class="btn btn-line" id="btnRebuild" data-page-node-id="Rb1ldVc4StructN0wRc9Ed" title="强制全量重建向量索引（首次较慢，后续仅变更组）">向量数据重建</button>
+      <button class="btn btn-line" id="btnReset" data-page-node-id="FE6cSMLh4jAi64njBLNFuo">重置</button>
+    </div>
+    <div class="f-hint" style="margin-bottom:0" data-page-node-id="ZJLMImK00nWkohF1siWKg1">
+      三层记忆统一进 ChromaDB 向量库（本地 bge-small-zh 中文模型，全程离线）。
+      <b data-page-node-id="FbwvHaxzB9aLipAU8NYJMw">左侧</b>按 L1/L2/L3 展开层级与目录，<b data-page-node-id="9BUuXxXzHKfB5toQUeh8au">右侧</b>看选中条目的详情预览；
+      上方语义检索命中的结果在右侧以列表形式呈现，点任一行同样进入详情。
+    </div>
+  </div>
+
+  <div class="mem-layout" data-page-node-id="wVvWi2Us2MqOjVJTN8Kpy7">
+    <div class="mem-tree" id="treePane" data-page-node-id="eUIuwgpadixrrMlMGFnxdb"></div>
+    <div class="mem-detail" id="detailPane" data-page-node-id="4UFdzqJOzQkhT0BiDR37SE">
+      <div class="empty-hint" id="empty" data-page-node-id="tlZGiPCGqhn1zf2yYgA2kn">
+        从左侧树选条目，或在上方输入检索内容；点检索结果行也会进入详情预览。
+      </div>
+      <div id="detailView" style="display:none" data-page-node-id="xEv0xEDpP6PEABHC1fXzIH"></div>
+    </div>
+  </div>
+
+  <!-- 隐藏：语义搜索 / 浏览结果（用 detailPane 复用同一容器） -->
+  <div id="list" style="display:none" data-page-node-id="Dwx36Ic8xvDkZRhO36hHOn"></div>
+</div>
+
+<script>
+var DATA = window.__PAGE_DATA__ || {};
+var LAYER_OPT = [
+  ['', '全部层级'],
+  ['note_md', '知识库'],
+  ['chat', '会话'],
+  ['project_cand', '项目候选'],
+  ['project_md', '项目归档'],
+  ['profile', '宠物画像'],
+  ['experience', '技能经验']
+];
+var LAYER_NEED = {chat: 'pet', profile: 'pet', project_cand: 'project', project_md: 'project'};
+// 树状态：每层数据缓存（避免重复请求）
+var treeCache = {};        // layer → tree dict
+var expandedL = {};        // 'L1'/'L2'/'L3' → bool
+var expandedLayer = {};    // 'note_md' 等 → bool
+var expandedScope = {};    // 'note_md::dir1' 等 → bool
+var selectedItem = '';     // 当前选中条目 id
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function post(o){
+  try{window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(o));}catch(e){}}
+function showToast(m, err){
+  var el=document.createElement('div');
+  el.textContent=m;
+  el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);'
+    +'background:rgba(0,0,0,.78);color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;'
+    +'z-index:99999;pointer-events:none;opacity:0;transition:opacity .18s';
+  if(err)el.style.background='rgba(200,40,40,.85)';
+  document.body.appendChild(el);
+  requestAnimationFrame(function(){el.style.opacity='1';});
+  setTimeout(function(){el.style.opacity='0';setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},200);},1800);
+}
+window.showToast = showToast;
+
+function chip(cls, text){return '<span class="chip '+cls+'">'+esc(text)+'</span>';}
+function chevSvg(){return '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+  +'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+  +'<path d="M6 4l4 4-4 4"/></svg>';}
+
+/* ========== 状态行 / 下拉 ========== */
+function renderStat(){
+  var d = DATA || {};
+  var el = document.getElementById('statLine');
+  var backend = d.backend==='onnx' ? '<span class="badge-on">onnx 语义向量</span>'
+    : '<span class="badge-off">向量后端不可用</span>';
+  var ragTxt = d.rag_enabled ? 'RAG 注入已开启' : 'RAG 注入关闭（仅在本页检索/浏览）';
+  var modelTxt = d.model_dir ? (' · 模型 ' + esc(d.model_dir)) : '';
+  el.innerHTML = backend + ' <b>'+(d.total||0)+'</b> 个向量'
+    + (d.built ? '' : ' · <span style="color:var(--ant-color-warning)">索引未构建</span>（首次搜索自动后台预热）')
+    + ' · ' + ragTxt + modelTxt;
+  document.getElementById('pathBadge').textContent =
+    d.available ? 'ChromaDB · assets/memory/vector' : '降级模式 · 检索不可用';
+  var fPet = document.getElementById('fPet');
+  var curP = fPet.value;
+  fPet.innerHTML = '<option value="">全部宠物</option>'
+    + (d.pets||[]).map(function(x){return '<option value="'+esc(x)+'"'
+      +(x===curP?' selected':'')+'>'+esc(x)+'</option>';}).join('');
+  var fProj = document.getElementById('fProj');
+  var curJ = fProj.value;
+  fProj.innerHTML = '<option value="">全部项目</option>'
+    + (d.projects||[]).map(function(x){return '<option value="'+esc(x.key)+'"'
+      +(x.key===curJ?' selected':'')+'>'+esc(x.name)+'</option>';}).join('');
+}
+
+/* ========== 左树渲染 ========== */
+// data.l123 = [{key:'L1', name:'L1 基础', count:..., layer_keys:['note_md','chat']}, ...]
+function renderTree(){
+  var box = document.getElementById('treePane');
+  var groups = (DATA.l123 || []);
+  var labels = DATA.layer_labels || {};
+  var h = '';
+  groups.forEach(function(g){
+    var lk = g.key;
+    var isExpL = !!expandedL[lk];
+    h += '<div class="tree-node" data-lkey="'+esc(lk)+'">'
+      + '<div class="tree-row l1' + (isExpL?' expanded':'') + '" data-lkey="'+esc(lk)+'">'
+      +   chevSvg()
+      +   '<span class="name">'+esc(g.name)+'</span>'
+      +   '<span class="count">'+ (g.count||0) +'</span>'
+      + '</div>'
+      + '<div class="tree-children' + (isExpL?' expanded':'') + '" data-lchildren="'+esc(lk)+'">';
+    (g.layer_keys || []).forEach(function(layer){
+      var lexp = !!expandedLayer[layer];
+      var cached = treeCache[layer];
+      var lcount = cached ? (cached.count || 0)
+                          : ((DATA.layers || {})[layer] || 0);
+      var lname = labels[layer] || layer;
+      h += '<div class="tree-node" data-layer="'+esc(layer)+'">'
+        + '<div class="tree-row l2' + (lexp?' expanded':'') + '" data-layer="'+esc(layer)+'">'
+        +   chevSvg()
+        +   '<span class="layer-chip">'+esc(lname)+'</span>'
+        +   '<span class="count">'+ lcount +'</span>'
+        + '</div>'
+        + '<div class="tree-children' + (lexp?' expanded':'') + '" data-lchildren-layer="'+esc(layer)+'">';
+      if (lexp){
+        h += renderLayerChildren(layer);
+      }
+      h += '</div></div>';
+    });
+    h += '</div></div>';
+  });
+  box.innerHTML = h || '<div class="tree-empty">暂无记忆数据</div>';
+}
+
+function renderLayerChildren(layer){
+  var t = treeCache[layer];
+  if (!t) return '<div class="tree-empty">点击加载…</div>';
+  var children = t.children || [];
+  if (!children.length) return '<div class="tree-empty">该层暂无条目</div>';
+  var h = '';
+  children.forEach(function(scope){
+    var sid = layer + '::' + scope.name;
+    var sexp = !!expandedScope[sid];
+    h += '<div class="tree-node" data-scope="'+esc(sid)+'">'
+      + '<div class="tree-row' + (sexp?' expanded':'') + '" data-scope="'+esc(sid)+'">'
+      +   chevSvg()
+      +   '<span class="name">'+esc(scope.name)+'</span>'
+      +   '<span class="count">'+ (scope.count||0) +'</span>'
+      + '</div>'
+      + '<div class="tree-children' + (sexp?' expanded':'') + '" data-schildren="'+esc(sid)+'">';
+    if (sexp){
+      (scope.items || []).forEach(function(it){
+        var sel = (selectedItem === it.id) ? ' selected' : '';
+        h += '<div class="tree-leaf'+sel+'" data-item="'+esc(it.id)+'">'
+          + '<span>'+esc(it.title || '')+'</span>'
+          + (it.meta ? '<span class="meta">'+esc(it.meta)+'</span>' : '')
+          + '</div>';
+      });
+      if (!(scope.items && scope.items.length)){
+        h += '<div class="tree-empty">该 scope 暂无条目</div>';
+      }
+    }
+    h += '</div></div>';
+  });
+  return h;
+}
+
+/* ========== 树点击事件代理 ==========
+ * 修复（2026-09-07）：旧实现按「外层→内层」顺序 closest('[data-lkey]') → '[data-layer]'
+ * → '[data-scope]' → '[data-item]'，而 DOM 是嵌套的（scope/leaf 都在 .tree-node[data-layer]
+ * 内部），导致点 scope/leaf 时先命中祖先 layer 分支，把整层收起/展开并 return，
+ * scope 展开与 fetch_item 永远执行不到 → 右侧永远无内容。
+ * 现改为：先锚定到实际行元素（.tree-row/.tree-leaf），再按「内层→外层」判定。
+ */
+document.getElementById('treePane').addEventListener('click', function(e){
+  var row = e.target.closest ? e.target.closest('.tree-row, .tree-leaf') : null;
+  if (!row) return;  // 点行间空白/容器不处理，避免误折叠
+  // 叶子（条目）→ 右侧详情预览
+  if (row.classList.contains('tree-leaf') && row.hasAttribute('data-item')){
+    var id = row.getAttribute('data-item');
+    selectedItem = id;
+    renderTree();
+    post({action:'fetch_item', id:id});
+    return;
+  }
+  // scope（目录层，如宠物 / corpus 目录 / 项目）→ 展开/收起
+  if (row.hasAttribute('data-scope')){
+    var sid = row.getAttribute('data-scope');
+    expandedScope[sid] = !expandedScope[sid];
+    renderTree();
+    return;
+  }
+  // layer（知识库 / 会话 / …）→ 展开/收起；未缓存时先拉子层
+  if (row.hasAttribute('data-layer')){
+    var layer = row.getAttribute('data-layer');
+    if (treeCache[layer]){
+      expandedLayer[layer] = !expandedLayer[layer];
+      renderTree();
+    } else {
+      expandedLayer[layer] = true;
+      renderTree();
+      post({action:'tree', layer:layer});
+    }
+    return;
+  }
+  // L1/L2/L3 组 → 展开/收起
+  if (row.hasAttribute('data-lkey')){
+    var k = row.getAttribute('data-lkey');
+    expandedL[k] = !expandedL[k];
+    renderTree();
+    return;
+  }
+});
+
+/* ============= 接收后端 tree 推送 ============= */
+function applyTree(p){
+  if (p.error){
+    showToast('加载失败: '+p.error, true);
+    return;
+  }
+  if (!p.layer || !p.tree) return;
+  treeCache[p.layer] = p.tree;
+  expandedLayer[p.layer] = true;  // 展开该层
+  renderTree();
+}
+window.applyTree = applyTree;
+
+/* ============= 详情预览渲染 ============= */
+function applyItem(p){
+  if (p.error){
+    showToast('读取失败: '+p.error, true);
+    return;
+  }
+  if (!p.detail) return;
+  // 直接调用 applyItem（绕过点击事件）时也保证选中态可见
+  if (p.id && selectedItem !== p.id){
+    selectedItem = p.id;
+    renderTree();
+  }
+  /* 优先级：dv 已用 applyResults 铺成两区（#selDetail 在 #resultList 上方）→ 详情写在顶部，
+     列表保留在下方。否则走 renderDetail 全屏详情兜底（保持旧行为）。*/
+  var sel = document.getElementById('selDetail');
+  if (sel){
+    sel.innerHTML = _detailContentHTML(p.detail);
+    sel.style.display = 'block';
+    /* 长列表时详情在容器顶部：点任意行后把滚动容器拉回顶部，让详情立即可见
+       （修「点卡片像打不开详情」——详情原来沉在列表末尾视口外）。 */
+    var sc = document.querySelector('.mem-detail');
+    if (sc) sc.scrollTop = 0;
+    return;
+  }
+  renderDetail(p.detail);
+}
+window.applyItem = applyItem;
+
+/* 「← 返回」= 关闭已选条目容器、回退到只剩检索列表（保留列表不退回 empty）。
+   布局：selDetail 在 resultList 上方；关闭后列表自然回到视口，无需额外滚动。*/
+function backFromSelected(){
+  var sel = document.getElementById('selDetail');
+  if (sel){
+    sel.innerHTML = '';
+    sel.style.display = 'none';
+  }
+  selectedItem = '';
+  renderTree();
+}
+window.backFromSelected = backFromSelected;
+
+// note_md/project_md 用 markdown 子集渲染（2026-09-07），不依赖外部库。
+// 仅支持 corpus 真实出现的语法面：标题 # ## ### / 段落 / **bold** / *italic* /
+// `code` / 代码围栏 ``` / 无序列表 -  / 有序列表 1. / 引用 >  / 链接 [text](url) /
+// 水平分割 --- / GFM pipe 表格 | a | b | + |---|:-:|--:| / 行内转义 \*。
+// HTML escape 全程保护；链接 URL 仅放行 http(s)/mailto/file/相对/锚点，
+// 防 javascript: 等 XSS。YAML frontmatter 自动剥离（避免首行 --- 被误当 hr）。
+function _mdEsc(s){
+  s=String(s==null?'':s);
+  // 反斜杠转义先脱（HTML escape 后不会再被 MD 解释）
+  s=s.replace(/\\([\\`*_{}\[\]()#+\-.!>])/g,'$1');
+  return s.replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});
+}
+function _mdInline(s){
+  s=_mdEsc(s);
+  // 行内 code 先处理（避免被 strong/em 误改）
+  s=s.replace(/`([^`\n]+?)`/g, function(_,c){return '<code>'+c+'</code>';});
+  // 粗斜体 / 粗体 / 斜体 / 删除线
+  s=s.replace(/\*\*\*([^*\n]+?)\*\*\*/g,'<strong><em>$1</em></strong>');
+  s=s.replace(/\*\*([^*\n]+?)\*\*/g,'<strong>$1</strong>');
+  s=s.replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g,'$1<em>$2</em>');
+  s=s.replace(/(^|[^_\w])_([^_\n]+?)_(?!\w)/g,'$1<em>$2</em>');
+  s=s.replace(/~~([^~\n]+?)~~/g,'<del>$1</del>');
+  // 链接（白名单防 javascript:）
+  s=s.replace(/\[([^\]\n]+?)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, function(_,t,u){
+    if(!/^(https?:|mailto:|\/|#|\.{1,2}\/|file:)/.test(u)) return t;
+    return '<a href="'+u+'">'+t+'</a>';
+  });
+  return s.replace(/\n/g,'<br>');
+}
+function _mdToHtml(src){
+  src=String(src==null?'':src).replace(/\r\n?/g,'\n');
+  var fm=src.match(/^\s*---\n([\s\S]*?\n)?---\n?/);
+  if(fm) src=src.slice(fm[0].length);
+  var lines=src.split('\n'), out=[], i=0, n=lines.length;
+  function isBlank(ln){return /^\s*$/.test(ln);}
+  while(i<n){
+    var ln=lines[i];
+    if(isBlank(ln)){i++;continue;}
+    // 代码围栏
+    var fm2=ln.match(/^\s*```\s*([^\s`]*)/);
+    if(fm2){
+      var lang=fm2[1]||''; i++;
+      var code=[];
+      while(i<n && !/^\s*```/.test(lines[i])){code.push(lines[i]); i++;}
+      if(i<n) i++;
+      out.push('<pre><code'+(lang?' class="lang-'+_mdEsc(lang)+'"':'')+'>'
+               +_mdEsc(code.join('\n'))+'</code></pre>');
+      continue;
+    }
+    // 水平分割线
+    if(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(ln)){i++;out.push('<hr>');continue;}
+    // 标题
+    var hm=ln.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+    if(hm){
+      out.push('<h'+Math.min(6,hm[1].length)+'>'+_mdInline(hm[2])+'</h'+Math.min(6,hm[1].length)+'>');
+      i++;continue;
+    }
+    // GFM pipe 表格：当前行有 |，下一行是分隔 |---|...
+    if(/\|/.test(ln) && i+1<n && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i+1])){
+      var sep=lines[i+1];
+      var aligns=sep.split('|').map(function(s){s=s.trim();
+        if(!s) return '';
+        if(/^:.*:$/.test(s)) return 'center';
+        if(/^:/.test(s))     return 'left';
+        if(/:$/.test(s))     return 'right';
+        return '';
+      });
+      // 去首尾空段
+      if(aligns.length && aligns[0]==='') aligns.shift();
+      if(aligns.length && aligns[aligns.length-1]==='') aligns.pop();
+      function splitRow(row){
+        var cs=row.split('|');
+        if(cs.length && cs[0].trim()==='') cs.shift();
+        if(cs.length && cs[cs.length-1].trim()==='') cs.pop();
+        return cs;
+      }
+      var hdr=splitRow(ln); i+=2;
+      var rows=[];
+      while(i<n && /\|/.test(lines[i]) && !isBlank(lines[i])){rows.push(splitRow(lines[i])); i++;}
+      var tbl='<table class="md-tbl"><thead><tr>';
+      hdr.forEach(function(c,k){
+        var al=aligns[k]?' style="text-align:'+aligns[k]+'"':'';
+        tbl+='<th'+al+'>'+_mdInline(c.trim())+'</th>';
+      });
+      tbl+='</tr></thead><tbody>';
+      rows.forEach(function(rc){
+        tbl+='<tr>';
+        for(var k=0;k<rc.length;k++){
+          var al=aligns[k]?' style="text-align:'+aligns[k]+'"':'';
+          tbl+='<td'+al+'>'+_mdInline((rc[k]||'').trim())+'</td>';
+        }
+        tbl+='</tr>';
+      });
+      tbl+='</tbody></table>';
+      out.push(tbl); continue;
+    }
+    // 引用块
+    if(/^\s*> ?/.test(ln)){
+      var bq=[]; while(i<n && /^\s*> ?/.test(lines[i])){bq.push(lines[i].replace(/^\s*> ?/,'')); i++;}
+      out.push('<blockquote>'+_mdToHtml(bq.join('\n'))+'</blockquote>'); continue;
+    }
+    // 无序列表
+    if(/^\s*[-*+]\s+/.test(ln)){
+      var items=[];
+      while(i<n && /^\s*[-*+]\s+/.test(lines[i])){
+        var t=lines[i].replace(/^\s*[-*+]\s+/,'');
+        while(i+1<n && /^\s{2,}\S/.test(lines[i+1]) && !/^\s*[-*+]\s+/.test(lines[i+1]) && !/^\s*\d+\.\s+/.test(lines[i+1]) && !isBlank(lines[i+1])){
+          i++; t+='\n'+lines[i].replace(/^\s{2}/,'');
+        }
+        items.push(t); i++;
+      }
+      out.push('<ul>'+items.map(function(t){return '<li>'+_mdToHtml(t)+'</li>';}).join('')+'</ul>');
+      continue;
+    }
+    // 有序列表
+    if(/^\s*\d+\.\s+/.test(ln)){
+      var oi=[];
+      while(i<n && /^\s*\d+\.\s+/.test(lines[i])){
+        var t2=lines[i].replace(/^\s*\d+\.\s+/,'');
+        while(i+1<n && /^\s{2,}\S/.test(lines[i+1]) && !/^\s*\d+\.\s+/.test(lines[i+1]) && !/^\s*[-*+]\s+/.test(lines[i+1]) && !isBlank(lines[i+1])){
+          i++; t2+='\n'+lines[i].replace(/^\s{2}/,'');
+        }
+        oi.push(t2); i++;
+      }
+      out.push('<ol>'+oi.map(function(t){return '<li>'+_mdToHtml(t)+'</li>';}).join('')+'</ol>');
+      continue;
+    }
+    // 段落
+    var para=[ln]; i++;
+    while(i<n && !isBlank(lines[i]) && !/^\s*```/.test(lines[i]) && !/^#{1,6}\s+/.test(lines[i]) && !/^\s*[-*+]\s+/.test(lines[i]) && !/^\s*\d+\.\s+/.test(lines[i]) && !/^\s*> ?/.test(lines[i]) && !/^\s*\|/.test(lines[i])){
+      para.push(lines[i]); i++;
+    }
+    out.push('<p>'+_mdInline(para.join('\n'))+'</p>');
+  }
+  return out.join('\n');
+}
+function renderDetail(d){
+  /* 兜底：dv 还没两区结构（极早期或异常态）→ 铺成 toolbar + selDetail（无列表）。
+     返回按钮在无列表时退化 clearDetail（回 empty），保证不出现「详情独占且回不去」。*/
+  var ev = document.getElementById('empty');
+  var dv = document.getElementById('detailView');
+  ev.style.display = 'none';
+  dv.style.display = 'block';
+  dv.innerHTML = '<div class="detail-toolbar">'
+    + '<button class="btn btn-line btn-sm" id="btnBack" title="关闭已选条目回到列表">← 返回</button>'
+    + '<button class="btn btn-line btn-sm" id="btnClear">清空预览</button>'
+    + '</div>'
+    + '<div id="selDetail"></div>'
+    + '<div id="resultList" style="display:none"></div>';
+  var sd = document.getElementById('selDetail');
+  sd.innerHTML = _detailContentHTML(d);
+  var backBtn = document.getElementById('btnBack');
+  backBtn.addEventListener('click', function(){
+    if (!document.getElementById('resultList') ||
+        !document.getElementById('resultList').querySelector('.res-card, .res-note, .res-engine, .empty-hint')){
+      clearDetail();      // 无列表可回 → 回初始空态
+    } else {
+      backFromSelected();
+    }
+  });
+  document.getElementById('btnClear').addEventListener('click', clearDetail);
+}
+
+/* 已选条目详情 HTML（含 title/meta/body/error）—— 复用 renderDetailBody。
+   applyItem 优先写到 #selDetail（保留列表）；renderDetail 兜底写整个 dv。*/
+function _detailContentHTML(d){
+  var h = '<h3 class="detail-title">'+esc(d.title || '(无标题)')+'</h3>'
+    + '<div class="detail-meta">'+esc(d.meta || '')+'</div>';
+  if (d.error){
+    h += '<div class="detail-error">'+esc(d.error)+'</div>';
+  }
+  h += '<div class="detail-body">';
+  h += renderDetailBody(d);
+  h += '</div>';
+  return h;
+}
+
+function renderDetailBody(d){
+  var body = d.body || {};
+  if (d.kind === 'chat'){
+    var msgs = body.messages || [];
+    if (!msgs.length) return '<div class="empty-hint">该会话暂无消息</div>';
+    return msgs.map(function(m){
+      var role = m.role || 'user';
+      var cls = role==='assistant' ? 'assistant' : (role==='system' ? 'system' : 'user');
+      var label = role==='assistant' ? 'AI' : (role==='system' ? '系统' : '你');
+      return '<div class="chat-msg '+cls+'">'
+        + '<div class="role">'+esc(label)+'</div>'
+        + '<div class="content">'+esc(m.content||'')+'</div>'
+        + '</div>';
+    }).join('');
+  }
+  if (d.kind === 'note_md' || d.kind === 'project_md'){
+    var src = body.content || '';
+    if (!src) return '<div class="empty-hint">空文件</div>';
+    var meta = '<div class="kv">'
+      + '<div class="k">路径</div><div class="v">'+esc(body.path||'')+'</div>'
+      + '<div class="k">行数</div><div class="v">'+(body.lines||0)+'</div>'
+      + (body.project ? '<div class="k">项目</div><div class="v">'+esc(body.project)+'</div>' : '')
+      + '</div>';
+    return meta + '<div class="md-body" style="margin-top:10px">'+_mdToHtml(src)+'</div>';
+  }
+  if (d.kind === 'profile'){
+    var text = body.text || '';
+    return kvBody([
+      ['类型', body.type], ['来源', body.source], ['状态', body.status],
+      ['创建', body.created], ['更新', body.updated]
+    ]) + renderContent(text);
+  }
+  if (d.kind === 'experience'){
+    var text2 = body.text || '';
+    return kvBody([
+      ['标题', body.title], ['技能', body.skill], ['状态', body.status],
+      ['来源', body.source], ['创建', body.created], ['更新', body.updated]
+    ]) + renderContent(text2);
+  }
+  if (d.kind === 'project_cand'){
+    var text3 = body.text || '';
+    return kvBody([
+      ['分类', body.category], ['来源', body.source], ['状态', body.status],
+      ['创建', body.created], ['更新', body.updated]
+    ]) + renderContent(text3);
+  }
+  return '<pre>'+esc(JSON.stringify(body, null, 2))+'</pre>';
+}
+
+function kvBody(rows){
+  var has = rows.some(function(r){return r[1];});
+  if (!has) return '';
+  var h = '<div class="kv">';
+  rows.forEach(function(r){
+    if (r[1]) h += '<div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div>';
+  });
+  return h + '</div>';
+}
+/* profile/experience/project_cand 的正文渲染：有内容显示「内容」标签 + mem-content 卡片；
+   为空才退化 empty-hint（以前误把正文本套 empty-hint 导致看着像空）。 */
+function renderContent(text){
+  if(!text){ return '<div class="empty-hint" style="padding:18px 0">(空)</div>'; }
+  return '<div class="mem-content-label">内容</div>'
+    + '<div class="mem-content">'+esc(text)+'</div>';
+}
+
+function clearDetail(){
+  selectedItem = '';
+  document.getElementById('detailView').style.display = 'none';
+  document.getElementById('empty').style.display = 'block';
+  /* 同时清掉两子容器内容（避免下一次 applyResults 重建前文档中残留旧节点）*/
+  var rl = document.getElementById('resultList');
+  var sd = document.getElementById('selDetail');
+  if (rl) rl.innerHTML = '';
+  if (sd){ sd.innerHTML = ''; sd.style.display = 'none'; }
+  renderTree();
+}
+
+/* ============= 检索结果列表（语义检索 / 浏览） ============= */
+function rowHtml(x, idx){
+  var st = x.status || '';
+  var stChip = st==='confirmed' ? chip('confirmed','已确认')
+    : st==='rejected' ? chip('rejected','已忽略')
+    : st==='archived' ? chip('archived','已归档')
+    : st==='candidate' ? chip('candidate','待审') : '';
+  var labels = DATA.layer_labels || {};
+  var scope = x.pet ? x.pet : (x.project ? x.project : '');
+  var itemId = layerToId(x);
+  var sel = (selectedItem === itemId) ? ' selected' : '';
+  /* score 区间上色：≥0.5 主色蓝 / ≥0.3 警告橙 / <0.3 中性灰。
+     容器配色三档区段化（防「一整块蓝」）：card-hi/card-mid/card-lo 直接落在 .res-card 上。
+     browse 行通常无 score → 不附加。
+     meta 由后端拼 "score 0.52 · date"；这里把数值包成带色 span 并补 /1.0 满分参照。
+     title 里阈值说明：双路融合分断档判定强命中（无 score 硬阈值，弱相关折叠）。 */
+  var sNum = (typeof x.score === 'number') ? x.score : null;
+  var cardCls = '';
+  if (sNum != null && sNum > 0){
+    cardCls = sNum >= 0.5 ? ' card-hi' : (sNum >= 0.3 ? ' card-mid' : ' card-lo');
+  }
+  var metaHtml = esc(x.meta || '');
+  metaHtml = metaHtml.replace(/score\s+([0-9.]+)/i, function(_, v){
+    var n = parseFloat(v);
+    var cls = n >= 0.5 ? 'score-hi' : (n >= 0.3 ? 'score-mid' : 'score-lo');
+    var tip = '余弦相似度（score = 1 − 余弦距离），范围 0~1、越大越相关；'
+      + '强命中按向量+关键词双路融合分断档判定，弱相关折叠在「可能相关」区';
+    return 'score <span class="score-val ' + cls + '" title="' + esc(tip) + '">' + v + '</span>'
+      + '<span class="score-tip" title="余弦相似度满分参照">/1.0</span>';
+  });
+  return '<div class="res-card'+sel+cardCls+'" data-row-id="'+esc(itemId)+'" data-row-idx="'+idx+'">'
+    + '<div class="res-main">'
+    + '<div class="res-top">'+chip('layer', esc(labels[x.layer]||x.layer))
+    + (scope?'<span class="inc">'+esc(scope)+'</span>':'')+stChip
+    + '</div>'
+    + '<div class="res-title" style="margin-top:4px">'+esc(x.title||'')+'</div>'
+    + '<div class="res-text">'+esc(x.text||'')+'</div>'
+    + '<div class="res-meta">'+metaHtml
+    + (x.hit==='both' ? ' '+chip('hit-both','双路命中')
+      : x.hit==='vec' ? ' '+chip('hit-vec','仅向量')
+      : x.hit==='kw'  ? ' '+chip('hit-kw','关键词') : '')
+    + '</div>'
+    + '</div></div>';
+}
+
+function layerToId(x){
+  /* 把检索/浏览 row 反推回 fetch_item 可用的 id（与 _tree_* 浏览路径同协议）。
+     命中通过 sid / iid 拼接（不再误用显示标题/正文当 sid）。
+
+     note_md：必须用 x.sid（chroma doc id 中段 = 绝对路径），不能用 x.text 当 path。
+     v4 索引起的 doc id 是 note:<abs_path>:<n>，后端 _split_chroma_id 把 abs_path
+     透到 row.sid。 */
+  if (x.layer === 'note_md' && x.sid) return 'note_md::' + x.sid;
+  if (x.layer === 'chat' && x.pet && x.sid) return 'chat::' + x.pet + '::' + x.sid;
+  if (x.layer === 'profile' && x.pet && x.iid) return 'profile::' + x.pet + '::' + x.iid;
+  if (x.layer === 'experience' && x.iid) return 'experience::' + x.iid;
+  if (x.layer === 'project_cand' && x.project && x.iid) return 'project_cand::' + x.project + '::' + x.iid;
+  if (x.layer === 'project_md' && x.project && x.iid) return 'project_md::' + x.project + '::#' + x.iid;
+  return '';
+}
+
+function applyResults(p){
+  /* p.rows：浏览/旧版平铺；混合检索带 p.strong/p.weak 分组（strong 平铺、weak 折叠）。
+     后端契约：search 走 hybrid_query → strong/weak；browse 只发 rows。
+     dv 拆两子区域：#selDetail（已选条目，位于顶部）+ #resultList（本次结果）：
+       - 检索结果 vs 上一次结果不残留（whole-container replace 替成两区）
+       - 点 row 后 selDetail 出现在列表**上方**（紧贴 toolbar，长列表时详情也立即可见，
+         不再沉到列表末尾视口外——2026-09-07 修「点卡片像打不开详情」）；
+         列表仍在其下方可继续点 → 「← 返回」关 selDetail 回 list */
+  var dv = document.getElementById('detailView');
+  var ev = document.getElementById('empty');
+  // 供 rowHtml 的 score hover 提示实时引用本次 top_k
+  window.MEM_TOP_K = p.top_k || 12;
+  var listHTML = '';
+  if (p.note) listHTML += '<div class="res-note">'+esc(p.note)+'</div>';
+  var hasGroup = Array.isArray(p.strong);
+  if (hasGroup){
+    var strong = p.strong || [], weak = p.weak || [];
+    if (strong.length){
+      listHTML += '<div class="res-engine">命中机制：向量（bge）+ 关键词（bigram）双路融合（RRF），融合分断档以上为强命中、以下折叠为「可能相关」。点 row 查看详情。</div>';
+      strong.forEach(function(x, i){ listHTML += rowHtml(x, i); });
+    } else {
+      listHTML += '<div class="empty-hint">'
+        + (p.no_strong ? '未找到强命中，以下为弱相关（点开「可能相关」可查看）' : '无命中结果')
+        + '</div>';
+    }
+    if (weak.length){
+      listHTML += '<div class="weak-fold">'
+        + '<button class="weak-toggle" id="btnWeakToggle">可能相关 (' + weak.length + ') · 点击展开</button>'
+        + '<div class="weak-note">本区按向量相似度（score）排序；强/弱判定基于 RRF 双路融合分（兼顾词面命中），'
+        + '所以本区可能含 score 较高但词面未命中的条目（标「仅向量」），按需点开查看。</div>'
+        + '<div class="weak-body" id="weakBody" style="display:none">';
+      weak.forEach(function(x, i){ listHTML += rowHtml(x, i + strong.length); });
+      listHTML += '</div></div>';
+    }
+  } else {
+    var rows = p.rows || [];
+    if (rows.length){
+      listHTML += '<div class="res-engine">命中机制：本地 bge-small-zh-v1.5 → ChromaDB 余弦距离，score = 1 − 距离（越大越相关，蓝/橙/灰三档上色）。点 row 查看详情。</div>';
+    }
+    if (!rows.length){
+      listHTML += '<div class="empty-hint">无命中结果</div>';
+    } else {
+      rows.forEach(function(x, i){ listHTML += rowHtml(x, i); });
+    }
+  }
+  selectedItem = '';
+  ev.style.display = 'none';
+  dv.style.display = 'block';
+  dv.innerHTML = '<div class="detail-toolbar">'
+    + '<button class="btn btn-line btn-sm" id="btnBack" title="关闭已选条目回到列表">← 返回</button>'
+    + '<button class="btn btn-line btn-sm" id="btnClear">清空预览</button>'
+    + '</div>'
+    + '<div id="selDetail" style="display:none"></div>'
+    + '<div id="resultList">' + listHTML + '</div>';
+  // 清左侧树旧高亮（selectedItem 已清）
+  renderTree();
+  // 顶部 toolbar 行为：「← 返回」= 关 selDetail 回 list；「清空预览」= 清两者回 empty
+  document.getElementById('btnClear').addEventListener('click', clearDetail);
+  document.getElementById('btnBack').addEventListener('click', backFromSelected);
+  // 弱相关折叠区：展开/收起
+  var wt = document.getElementById('btnWeakToggle');
+  if (wt){
+    wt.addEventListener('click', function(){
+      var body = document.getElementById('weakBody');
+      var open = body.style.display !== 'none';
+      body.style.display = open ? 'none' : 'block';
+      wt.textContent = '可能相关 (' + (p.weak ? p.weak.length : 0) + ') · 点击' + (open ? '展开' : '收起');
+    });
+  }
+  // 行点击进入 selDetail（保留 #resultList，详情位于列表上方）
+  var listEl = document.getElementById('resultList');
+  if (listEl){
+    listEl.querySelectorAll('.res-card').forEach(function(el){
+      el.addEventListener('click', function(){
+        var id = el.getAttribute('data-row-id');
+        if (id){
+          selectedItem = id;
+          renderTree();
+          post({action:'fetch_item', id:id});
+        }
+      });
+    });
+  }
+}
+
+/* ============= 数据入口 ============= */
+function applyData(payload){DATA = payload || {}; renderStat(); renderTree();}
+window.applyData = applyData;
+
+/* ============= 重建向量索引：进度回调 ============= */
+function applyRebuildProgress(p){
+  /* p = {done, total, group}。重建中禁用其他操作；实时刷新按钮文案「重建中 (i/total) 当前组」。 */
+  var btn = document.getElementById('btnRebuild');
+  if (!btn || btn.disabled !== true){ return; }
+  var i = (p.done || 0) + 1;
+  var n = p.total || 0;
+  var g = p.group || '';
+  btn.textContent = '重建中 (' + i + '/' + n + ')·' + g + '…';
+}
+window.applyRebuildProgress = applyRebuildProgress;
+
+function applyRebuildDone(p){
+  /* p = {ok, total?, error?}。恢复按钮、reload 已由后端 _push(applyData) 触发；这里只解锁 + toast。 */
+  var btn = document.getElementById('btnRebuild');
+  if (btn){
+    btn.disabled = false;
+    btn.textContent = btn.getAttribute('data-old') || '向量数据重建';
+    btn.removeAttribute('data-old');
+  }
+  if (p && p.ok){
+    var n = p.total || 0;
+    showToast('重建完成 · ' + n + ' 个向量');
+  } else {
+    showToast('重建失败: ' + ((p && p.error) || '未知错误'), true);
+  }
+}
+window.applyRebuildDone = applyRebuildDone;
+
+/* ============= 搜索 / 重置 ============= */
+function curFilter(){
+  return {layer: document.getElementById('fLayer').value,
+          pet: document.getElementById('fPet').value,
+          project: document.getElementById('fProj').value};
+}
+function syncScope(){
+  var layer = document.getElementById('fLayer').value;
+  var need = LAYER_NEED[layer] || '';
+  document.getElementById('fPet').disabled = need && need!=='pet';
+  document.getElementById('fProj').disabled = need && need!=='project';
+}
+function browse(layer){
+  var need = LAYER_NEED[layer] || '';
+  var f = curFilter();
+  var payload = {action:'browse', layer: layer};
+  if (need==='pet'){
+    if (!f.pet){showToast('浏览「'+layer+'」需先在上方选择宠物', true);return;}
+    payload.pet = f.pet;
+  }
+  if (need==='project'){
+    if (!f.project){showToast('浏览「'+layer+'」需先在上方选择项目', true);return;}
+    payload.project = f.project;
+  }
+  post(payload);
+}
+
+document.addEventListener('click', function(e){
+  var t = e.target;
+  if (t.id==='btnSearch'){
+    var q = document.getElementById('q').value.trim();
+    if (!q){showToast('请输入检索内容', true);return;}
+    var btn = t;
+    btn.disabled = true;
+    var old = btn.textContent;
+    btn.textContent = '搜索中…';
+    var f = curFilter();
+    post({action:'search', text:q, layer:f.layer, pet:f.pet, project:f.project});
+    setTimeout(function(){btn.disabled=false;btn.textContent=old;}, 900);
+    return;
+  }
+  if (t.id==='btnReset'){
+    document.getElementById('q').value='';
+    document.getElementById('fLayer').value='';
+    document.getElementById('fPet').value='';
+    document.getElementById('fProj').value='';
+    syncScope();
+    return;
+  }
+  if (t.id==='btnClearSearch'){
+    /* 清空搜索框 + 复位右栏到初始态。detailView 只承载「本次检索/详情」，
+       无跨轮残留概念 → 直接 clearDetail（清 selectedItem + 隐藏 + empty + renderTree）。 */
+    document.getElementById('q').value='';
+    var list = document.getElementById('list');
+    if (list){ list.innerHTML=''; list.style.display='none'; }
+    clearDetail();
+    return;
+  }
+  if (t.id==='btnRebuild'){
+    /* 强制全组重建（force=True）：删旧块 → 全量 embed → 落盘。
+       较慢（首次 ~25s，nosignal warming），需 confirm 防误触。 */
+    var btn = t;
+    if (btn.disabled){ return; }
+    var doRebuild = function(){
+      btn.disabled = true;
+      var old = btn.textContent;
+      btn.textContent = '重建中…';
+      btn.setAttribute('data-old', old);
+      post({action:'rebuild'});
+    };
+    if (window.showConfirm){
+      window.showConfirm({
+        title:'重建向量索引',
+        message:'将清空现有 ChromaDB 数据并全量重建（首次约 20~30 秒），期间检索暂时不可用。确定继续？',
+        okText:'开始重建', danger:true, onOk: doRebuild
+      });
+    } else { doRebuild(); }
+    return;
+  }
+});
+
+/* ============= 启动 ============= */
+(function(){
+  var fLayer = document.getElementById('fLayer');
+  fLayer.innerHTML = LAYER_OPT.map(function(o){
+    return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('');
+  fLayer.addEventListener('change', syncScope);
+  syncScope();
+  renderStat();
+  renderTree();
+  document.getElementById('q').addEventListener('keydown', function(e){
+    if (e.key==='Enter'){document.getElementById('btnSearch').click();}
+  });
+  // 首次构建通知自动刷新
+  var n=0;
+  var timer = setInterval(function(){
+    n++;
+    if (n>120){clearInterval(timer);return;}
+    if (DATA.built){clearInterval(timer);return;}
+  }, 2000);
+})();
+</script>
+</body>
+</html>

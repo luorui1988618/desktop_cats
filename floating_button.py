@@ -35,6 +35,9 @@ class FloatingButton(AppKit.NSWindow):
         view = AppKit.NSView.alloc().initWithFrame_(rect)
         view.setWantsLayer_(True)
         bg_color = AppKit.NSColor.colorWithRed_green_blue_alpha_(0.82, 0.91, 1.0, 0.55)
+        if not hasattr(self, '_retained_nscolors'):
+            self._retained_nscolors = []
+        self._retained_nscolors.append(bg_color)
         view.layer().setBackgroundColor_(bg_color.CGColor())
         view.layer().setCornerRadius_(30)
 
@@ -52,6 +55,20 @@ class FloatingButton(AppKit.NSWindow):
         return self
 
     def openAuditLog_(self, sender):
+        """AI 审计日志 → WKWebView 版；异常自动回退原生 AuditLogViewer。"""
+        try:
+            from web_pages.base import WebPageWindow
+            from web_pages import audit_log  # noqa: F401  触发页面注册
+            win = WebPageWindow.alloc().initWithPage_context_(
+                "audit_log", {"controller": self.controller})
+            if win is not None:
+                return
+            print("[WARN] audit_log Web 窗口创建失败，回退原生窗口")
+        except Exception:
+            import traceback
+            traceback.print_exc()
+
+        # ---- 回退：原生查看窗口 ----
         try:
             from audit_log_viewer import AuditLogViewer
             win = AuditLogViewer.alloc().initWithController_(None)
@@ -145,6 +162,29 @@ class FloatingButton(AppKit.NSWindow):
             self.controller.activate_pet(system_name, pet["display_name"])
 
     def buildingSettings_(self, sender):
+        """巡游大楼设置 → WKWebView 版；异常自动回退原生 NSAlert。"""
+        try:
+            from web_pages.base import WebPageWindow
+            from web_pages import building  # noqa: F401  触发页面注册
+            win = WebPageWindow.alloc().initWithPage_context_(
+                "building", {"controller": self.controller})
+            if win is not None:
+                return
+            print("[WARN] building Web 窗口创建失败，回退原生设置窗")
+        except Exception:
+            import traceback
+            traceback.print_exc()
+
+        # ---- 回退：原生 NSAlert 设置窗 ----
+        try:
+            self._building_settings_native()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._show_alert(f"打开巡游大楼设置失败:\n{str(e)}")
+
+    def _building_settings_native(self):
+        """原原生实现（Web 版异常时的回退路径）。"""
         config = self.controller.config
         building = config.setdefault("building", {})
         current_orient = building.get("orientation", "vertical")
@@ -197,6 +237,17 @@ class FloatingButton(AppKit.NSWindow):
             self.controller._apply_building_layout(animated=True)
 
     def openSettings_(self, sender):
+        # Web UI 试点：优先打开 WKWebView 版全局设置（settings_web_window），
+        # 失败自动回退到原生版（global_settings），保证任何时候都能打开。
+        try:
+            from settings_web_window import SettingsWebWindow
+            win = SettingsWebWindow.alloc().initWithController_(self.controller)
+            if win is not None:
+                win.makeKeyAndOrderFront_(None)
+                win.orderFrontRegardless()
+                return
+        except Exception as e:
+            print(f"[WARN] Web 版全局设置不可用，回退原生版: {e}")
         try:
             from global_settings import GlobalSettingsWindow
             win = GlobalSettingsWindow.alloc().initWithController_(self.controller)

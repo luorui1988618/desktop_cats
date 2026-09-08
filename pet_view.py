@@ -313,14 +313,25 @@ class PetView(AppKit.NSView):
                 return
 
         try:
-            from chat_window import ChatWindow
-            chat_win = ChatWindow.alloc().initWithPet_side_(self.pet, side)
-            chat_win.setPetWindow_(pet_win)
-            chat_win.updatePositionWithPetFrame_side_(pet_frame, side)
-            self.chat_window = chat_win
+            # ---- WKWebView 版聊天（唯一实现；原生 PyObjC ChatWindow 已下线） ----
+            from web_pages.base import WebPageWindow
+            from web_pages import chat as _chat_page  # noqa: F401  触发页面注册
+            from chat_session import ChatSession
+            session = ChatSession.alloc().initWithPet_side_(self.pet, side)
+            session.setPetWindow_(pet_win)
+            win = WebPageWindow.alloc().initWithPage_context_(
+                "chat", {"controller": self.controller, "session": session})
+            if win is None:
+                raise RuntimeError("chat Web 窗口创建失败")
+            session.bind_window(win)
+            session.updatePositionWithPetFrame_side_(pet_frame, side)
+            self.chat_window = session
+            print("[chat] 已打开 WKWebView 版聊天窗口", flush=True)
         except Exception as e:
             import traceback
             traceback.print_exc()
+            print(f"[ERROR] 聊天窗口打开失败（无原生回退）: {e}", flush=True)
+            self.chat_window = None
         finally:
             self._opening_chat = False
 
@@ -392,6 +403,36 @@ class PetView(AppKit.NSView):
             self._resize_window_to_pet()
 
     def openSettings_(self, sender):
+        """基本配置 → WKWebView 版（每次打开重新 load_config，颜色列表/顺序永远最新）。
+
+        原生 settings_panel 持有启动时内存 config，颜色在 Web 配置页修改后
+        下拉框不更新；Web 页 load_data 每次都读服务端 config.json，天然规避。
+        任何异常自动回退原生 NSAlert 面板，保证功能不丢、不静默失败。
+        """
+        try:
+            from web_pages.base import WebPageWindow
+            from web_pages import basic_config  # noqa: F401  触发页面注册
+            window = self.window()
+            parent_frame = None
+            if window is not None:
+                f = window.frame()
+                parent_frame = (f.origin.x, f.origin.y, f.size.width, f.size.height)
+            ctx = {
+                "pet_view": self,
+                "pet": self.pet,
+                "controller": self.controller,
+                "pet_system": self.pet.system_name if self.pet is not None else self.pet_system,
+                "parent_frame": parent_frame,
+            }
+            win = WebPageWindow.alloc().initWithPage_context_("basic_config", ctx)
+            if win is not None:
+                return
+            print("[WARN] basic_config Web 窗口创建失败，回退原生面板")
+        except Exception:
+            import traceback
+            traceback.print_exc()
+
+        # ---- 回退：原生 NSAlert 面板 ----
         window = self.window()
         if hasattr(window, 'setCanBecomeKeyWindow_'):
             window.setCanBecomeKeyWindow_(False)
@@ -403,7 +444,34 @@ class PetView(AppKit.NSView):
                 window.setCanBecomeKeyWindow_(True)
 
     def openSequenceManager_(self, sender):
+        """动作序列 → WKWebView 版；任何异常自动回退原生 SequenceManagerWindow。"""
         window = self.window()
+        try:
+            from web_pages.base import WebPageWindow
+            from web_pages import sequence  # noqa: F401  触发页面注册
+            pet_system = self.pet.system_name if self.pet is not None else self.pet_system
+            frame = None
+            if window is not None:
+                f = window.frame()
+                frame = (f.origin.x, f.origin.y, f.size.width, f.size.height)
+            ctx = {
+                "pet_view": self,
+                "pet": self.pet,
+                "controller": self.controller,
+                "pet_system": pet_system,
+                "display_name": self.pet.display_name if self.pet is not None else pet_system,
+                "parent_frame": frame,
+            }
+            win = WebPageWindow.alloc().initWithPage_context_("sequence", ctx)
+            if win is not None:
+                win.setTitle_("动作序列管理 - %s" % ctx["display_name"])
+                return
+            print("[WARN] sequence Web 窗口创建失败，回退原生窗口")
+        except Exception:
+            import traceback
+            traceback.print_exc()
+
+        # ---- 回退：原生窗口 ----
         if hasattr(window, 'setCanBecomeKeyWindow_'):
             window.setCanBecomeKeyWindow_(False)
         try:

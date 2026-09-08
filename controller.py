@@ -62,6 +62,10 @@ class PetController:
         window = PetWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             rect, AppKit.NSWindowStyleMaskBorderless, AppKit.NSBackingStoreBuffered, False
         )
+        # 关键：显式关闭「关闭时自动释放」，把 PetWindow 的释放时机完全交给 PyObjC
+        # 的 Python 代理生命周期管理，避免 close() 时 AppKit 与 PyObjC 各 release 一次
+        # 导致的双重释放（segmentation fault）。全项目其他 Cocoa 窗口均如此设置。
+        window.setReleasedWhenClosed_(False)
         window.setOpaque_(False)
         window.setBackgroundColor_(AppKit.NSColor.clearColor())
         # 调试：设置半透明背景色确认窗口位置
@@ -185,9 +189,25 @@ class PetController:
     def show_manage_window(self):
         if self.manage_window and self.manage_window.isVisible():
             self.manage_window.makeKeyAndOrderFront_(None)
-        else:
+            return
+        # WKWebView 版优先；异常自动回退原生 PetManagerWindow
+        try:
+            from web_pages.base import WebPageWindow
+            from web_pages import pet_manager  # noqa: F401  触发页面注册
+            win = WebPageWindow.alloc().initWithPage_context_("pet_manager", {"controller": self})
+            if win is not None:
+                self.manage_window = win
+                return
+            print("[WARN] pet_manager Web 窗口创建失败，回退原生窗口")
+        except Exception:
+            import traceback
+            traceback.print_exc()
+        try:
             from pet_manager import PetManagerWindow
             self.manage_window = PetManagerWindow.alloc().initWithController_(self)
+        except Exception:
+            import traceback
+            traceback.print_exc()
 
     def quit_app(self):
         for sys_name, window in self.windows.items():

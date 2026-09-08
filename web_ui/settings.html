@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="DckvGJOvcIgbckf5Bezlxy">
+<head data-page-node-id="y1SArn2DmvEC8zWyfoqEUW">
+<meta charset="UTF-8" data-page-node-id="H4qQ8MBKpvJpZhwspuz1f6">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="jAa65a6lvQyYY0uYjK8xQo">
+<title>全局设置</title>
+<style>
+/* ============================================================
+   Ant Design 5.x 设计令牌（--ant-* 变量体系，禁止裸值）
+   全部颜色 / 字号 / 圆角 / 阴影均引用变量，不硬编码
+   ============================================================ */
+:root{
+  --ant-color-primary:#1677ff;
+  --ant-color-primary-bg:#e6f4ff;
+  --ant-color-primary-text:#0958d9;
+  --ant-color-success:#52c41a;
+  --ant-color-warning:#faad14;
+  --ant-color-error:#ff4d4f;
+  --ant-color-text:rgba(0,0,0,.88);
+  --ant-color-text-secondary:rgba(0,0,0,.65);
+  --ant-color-text-tertiary:rgba(0,0,0,.45);
+  --ant-color-text-quaternary:rgba(0,0,0,.25);
+  --ant-color-border:#d9d9d9;
+  --ant-color-border-secondary:#f0f0f0;
+  --ant-color-fill:#f5f5f5;
+  --ant-color-fill-secondary:rgba(0,0,0,.06);
+  --ant-color-fill-tertiary:rgba(0,0,0,.04);
+  --ant-color-bg-layout:#f5f5f5;
+  --ant-color-bg-container:#ffffff;
+  --ant-color-bg-elevated:#ffffff;
+  --ant-border-radius:6px;
+  --ant-border-radius-lg:10px;
+  --ant-border-radius-sm:4px;
+  --ant-font-size:14px;
+  --ant-font-size-lg:16px;
+  --ant-font-size-sm:13px;
+  --ant-font-size-xs:12px;
+  --ant-line-height:1.5715;
+  --ant-box-shadow:0 1px 2px 0 rgba(0,0,0,.03),0 1px 6px -1px rgba(0,0,0,.02),0 2px 4px 0 rgba(0,0,0,.02);
+  --ant-box-shadow-card:0 1px 2px -2px rgba(0,0,0,.12),0 3px 6px 0 rgba(0,0,0,.08),0 5px 12px 4px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ant-color-primary:#1668dc;
+    --ant-color-primary-bg:#111b26;
+    --ant-color-primary-text:#1668dc;
+    --ant-color-success:#49aa19;
+    --ant-color-warning:#d89614;
+    --ant-color-error:#dc4446;
+    --ant-color-text:rgba(255,255,255,.85);
+    --ant-color-text-secondary:rgba(255,255,255,.65);
+    --ant-color-text-tertiary:rgba(255,255,255,.45);
+    --ant-color-text-quaternary:rgba(255,255,255,.25);
+    --ant-color-border:#424242;
+    --ant-color-border-secondary:#303030;
+    --ant-color-fill:rgba(255,255,255,.12);
+    --ant-color-fill-secondary:rgba(255,255,255,.08);
+    --ant-color-fill-tertiary:rgba(255,255,255,.04);
+    --ant-color-bg-layout:#000000;
+    --ant-color-bg-container:#141414;
+    --ant-color-bg-elevated:#1f1f1f;
+    --ant-box-shadow:0 1px 2px 0 rgba(0,0,0,.03),0 1px 6px -1px rgba(0,0,0,.02),0 2px 4px 0 rgba(0,0,0,.02);
+    --ant-box-shadow-card:0 1px 2px -2px rgba(0,0,0,.64),0 3px 6px 0 rgba(0,0,0,.48),0 5px 12px 4px rgba(0,0,0,.36);
+  }
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ant-color-bg-layout);
+  color:var(--ant-color-text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:var(--ant-font-size);
+  line-height:var(--ant-line-height);
+  -webkit-font-smoothing:antialiased;
+  overflow-y:auto;
+}
+
+/* ============ 页面容器 ============ */
+.container{max-width:760px;margin:0 auto;padding:22px 18px 60px}
+
+/* ============ 顶栏 ============ */
+.header{display:flex;align-items:baseline;gap:10px;margin:4px 4px 18px}
+.header-title{font-size:20px;font-weight:600;letter-spacing:.2px}
+.badge{
+  display:inline-block;padding:1px 8px;border-radius:var(--ant-border-radius-sm);
+  background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);
+  font-size:var(--ant-font-size-xs);line-height:1.8;vertical-align:1px;
+}
+.header-sub{margin-left:auto;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+
+/* ============ 卡片 ============ */
+.card{
+  background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);
+  padding:18px 20px;
+  margin-bottom:16px;
+  transition:box-shadow .2s ease;
+}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.card-title{font-size:var(--ant-font-size-lg);font-weight:600;color:var(--ant-color-text)}
+.card-sub{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-top:2px}
+.stat{color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm);margin-bottom:10px}
+
+/* ============ 按钮 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:4px 14px;border-radius:var(--ant-border-radius);
+  font-size:var(--ant-font-size-sm);line-height:1.8;cursor:pointer;
+  border:1px solid transparent;user-select:none;white-space:nowrap;
+  transition:all .2s ease;background:transparent;
+}
+.btn-primary{background:var(--ant-color-primary);color:#fff}
+.btn-primary:hover{opacity:.88}
+.btn-default{background:var(--ant-color-bg-container);border-color:var(--ant-color-border);color:var(--ant-color-text)}
+.btn-default:hover{border-color:var(--ant-color-primary);color:var(--ant-color-primary)}
+.btn-text{color:var(--ant-color-primary);padding:4px 8px}
+.btn-text:hover{background:var(--ant-color-primary-bg)}
+
+/* ============ 小组件 ============ */
+.chip{
+  display:inline-block;padding:0 8px;border-radius:var(--ant-border-radius-sm);
+  background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);
+  font-size:var(--ant-font-size-xs);line-height:1.9;
+}
+.swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.swatch{
+  width:24px;height:24px;border-radius:var(--ant-border-radius-sm);
+  border:1px solid var(--ant-color-border-secondary);
+}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.dot-on{background:var(--ant-color-success)}
+.dot-off{background:var(--ant-color-text-quaternary)}
+
+.group-title{
+  font-size:var(--ant-font-size-sm);font-weight:600;color:var(--ant-color-text-secondary);
+  margin:10px 0 6px;
+}
+.group-divider{height:1px;background:var(--ant-color-border-secondary);margin:14px 0}
+
+/* ============ 列表行 ============ */
+.list{display:flex;flex-direction:column;gap:2px}
+.list-row{
+  display:flex;align-items:center;gap:10px;
+  padding:6px 10px;border-radius:var(--ant-border-radius);
+  font-size:var(--ant-font-size-sm);
+}
+.list-row:hover{background:var(--ant-color-fill-secondary)}
+.row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-meta{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);white-space:nowrap;max-width:52%;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0}
+.row-action{flex-shrink:0}
+.row-disabled .row-name{color:var(--ant-color-text-tertiary)}
+.empty{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);padding:8px 4px}
+
+/* ============ 说明文字 ============ */
+.note{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);line-height:1.7;margin-top:12px}
+.note code{
+  background:var(--ant-color-fill);border-radius:var(--ant-border-radius-sm);
+  padding:0 5px;font-size:var(--ant-font-size-xs);font-family:"SF Mono",Menlo,monospace;
+}
+
+/* ============ Toast ============ */
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translateX(-50%);
+  background:var(--ant-color-bg-spotlight, rgba(0,0,0,.85));color:#fff;
+  padding:8px 16px;border-radius:var(--ant-border-radius);font-size:var(--ant-font-size-sm);
+  opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:99;
+}
+.toast.show{opacity:1}
+
+/* ============ 首页领域入口卡 ============ */
+.entry{
+  display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;user-select:none;
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+  background:var(--ant-color-bg-container);box-shadow:var(--ant-box-shadow-card);margin-bottom:12px;
+  transition:border-color .2s ease, box-shadow .2s ease;
+}
+.entry:hover{border-color:var(--ant-color-primary);box-shadow:var(--ant-box-shadow)}
+.entry-ico{
+  width:44px;height:44px;border-radius:var(--ant-border-radius);flex-shrink:0;
+  background:var(--ant-color-primary-bg);color:var(--ant-color-primary);
+  display:flex;align-items:center;justify-content:center;
+}
+.entry-ico svg{width:23px;height:23px}
+.entry-main{flex:1;min-width:0}
+.entry-name{font-size:var(--ant-font-size-lg);font-weight:600;line-height:1.4}
+.entry-sub{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-top:1px}
+.entry-meta{color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm);margin-top:6px}
+.entry-meta b{font-weight:600}
+.entry-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.entry-chev{color:var(--ant-color-text-quaternary);flex-shrink:0;display:flex;margin-left:4px}
+.entry-chev svg{width:16px;height:16px}
+
+/* ============ 领域子页返回条 ============ */
+.group-bar{display:flex;align-items:center;gap:8px;margin:0 2px 14px}
+.back-btn{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 6px;
+  border-radius:var(--ant-border-radius);font-size:var(--ant-font-size-sm);
+  color:var(--ant-color-text-secondary);cursor:pointer;user-select:none;
+  background:transparent;border:none;transition:all .2s ease;
+}
+.back-btn:hover{color:var(--ant-color-primary);background:var(--ant-color-primary-bg)}
+.back-btn svg{width:14px;height:14px}
+.group-title-big{font-size:var(--ant-font-size-lg);font-weight:600}
+.group-bar-sub{margin-left:auto;color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+.group-chips{margin:-6px 2px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.group-chips .lbl{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-right:2px}
+
+/* ============ 加载占位 ============ */
+.loading{color:var(--ant-color-text-tertiary);text-align:center;padding:60px 0;font-size:var(--ant-font-size-sm)}
+</style>
+</head>
+<body data-page-node-id="kIBUDqKfWBRjVlnq3gZxpr">
+<div class="container" data-page-node-id="Y9LKjbBYfpbK8jluqO2UGu">
+  <div class="header" data-page-node-id="SAPLbQzCEgOCCnnxzYjMOS">
+    <span class="header-title" data-page-node-id="TjUmJJDf6T4YLlVoOClRhZ">全局设置</span>
+    <span class="badge" data-page-node-id="pLIFd4qEZuDAt5vivC2a3G">Web UI</span>
+    <span class="header-sub" data-page-node-id="LRWYdCLXSTRMG0Bt9OzQkU">按领域分组 · 配置项打开独立编辑窗口</span>
+  </div>
+  <div id="cards" data-page-node-id="4GenwyXGWQBEMuPlqUlXe5"><div class="loading" data-page-node-id="yCt1MGIO9ZWRA5zjjbxJsF">加载中…</div></div>
+</div>
+<div id="toast" class="toast" data-page-node-id="1K1ii0v4jxEfDNXPpZ1aFB"></div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   桥接：JS → Python（WKScriptMessageHandler "bridge"）
+   ============================================================ */
+var _toastTimer = null;
+function showToast(text){
+  var el = document.getElementById('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(action){
+  var msg = JSON.stringify(action);
+  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge){
+    window.webkit.messageHandlers.bridge.postMessage(msg);
+  } else {
+    showToast('此页面需在桌面应用「全局设置」内运行');
+  }
+}
+
+/* ============================================================
+   渲染辅助
+   ============================================================ */
+function esc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function btn(label, payload, type){
+  type = type || 'default';
+  return '<button class="btn btn-' + type + '" data-bridge="' + esc(JSON.stringify(payload)) + '">' + esc(label) + '</button>';
+}
+function chip(text){
+  return '<span class="chip">' + esc(text) + '</span>';
+}
+function dot(on){
+  return '<span class="dot ' + (on ? 'dot-on' : 'dot-off') + '"></span>';
+}
+function swatch(rgb){
+  var c = Array.isArray(rgb) ? 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')' : rgb;
+  return '<span class="swatch" style="background:' + c + '"></span>';
+}
+function row(name, meta, actionHtml, opts){
+  opts = opts || {};
+  return '<div class="list-row' + (opts.disabled ? ' row-disabled' : '') + '">'
+    + (opts.dot !== undefined ? dot(opts.dot) : '')
+    + '<span class="row-name" title="' + esc(name) + '">' + esc(name) + '</span>'
+    + (meta ? '<span class="row-meta">' + meta + '</span>' : '')
+    + (actionHtml ? '<span class="row-action">' + actionHtml + '</span>' : '')
+    + '</div>';
+}
+function note(text){
+  return '<div class="note">' + text + '</div>';
+}
+function empty(text){
+  return '<div class="empty">' + esc(text) + '</div>';
+}
+function card(title, body, headExtra, sub){
+  return '<div class="card">'
+    + '<div class="card-head">'
+    +   '<div><div class="card-title">' + esc(title) + '</div>'
+    +   (sub ? '<div class="card-sub">' + sub + '</div>' : '')
+    +   '</div>'
+    +   (headExtra || '')
+    + '</div>'
+    + body
+    + '</div>';
+}
+
+/* ============================================================
+   数据（由 Python 注入 window.__SETTINGS_DATA__）
+   注意：页面加载时 var DATA 快照为空对象；后端注入数据后必须调
+   window.refresh() 重取 DATA 再渲染，否则各卡片读到的是旧空快照。
+   ============================================================ */
+var DATA = window.__SETTINGS_DATA__ || {};
+
+function refresh(){
+  DATA = window.__SETTINGS_DATA__ || {};
+  renderSettings();
+}
+window.refresh = refresh;
+
+/* ============ 各卡片渲染 ============ */
+function renderBubble(){
+  var d = DATA.bubble_colors || {count:0, swatches:[]};
+  var body = '<div class="stat" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
+    + '<span style="flex-shrink:0">已配置的颜色：</span>'
+    + (d.swatches.length
+        ? '<span class="swatches" style="margin-top:0">' + d.swatches.map(swatch).join('') + '</span>'
+        : empty('暂无颜色配置'))
+    + '</div>';
+  return card('气泡颜色', body, btn('配置', {win:'color', key:'bubble_colors'}, 'primary'),
+    '聊天气泡使用的颜色集合');
+}
+function renderBadge(){
+  var d = DATA.badge_colors || {count:0, swatches:[]};
+  var body = '<div class="stat" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
+    + '<span style="flex-shrink:0">已配置的颜色：</span>'
+    + (d.swatches.length
+        ? '<span class="swatches" style="margin-top:0">' + d.swatches.map(swatch).join('') + '</span>'
+        : empty('暂无颜色配置'))
+    + '</div>';
+  return card('名牌文字颜色', body, btn('配置', {win:'color', key:'badge_text_colors'}, 'primary'),
+    '宠物名牌文字的可用颜色');
+}
+function renderChatWindow(){
+  var d = DATA.chat_window || {initial:40, load_earlier_step:30};
+  var body = '<div class="stat">打开 / 切换会话先渲染最近 <b>' + d.initial
+    + '</b> 条 · 上滑到顶每次补 <b>' + d.load_earlier_step + '</b> 条</div>'
+    + note('长会话不会一次性全量加载（避免卡顿），上滑到底后逐段补全更早消息。改后对之后打开 / 切换的会话生效，无需重启。');
+  return card('聊天窗口设置', body, btn('配置', {win:'chat_window'}, 'primary'),
+    '聊天记录在会话窗口中的加载条数');
+}
+function renderMemoryRetrieval(){
+  var d = DATA.memory_retrieval || {enabled:false, corpus_count:0, top_k:5, max_context_chars:1500};
+  var body = '<div class="stat">' + (d.enabled ? '已启用' : '未启用')
+    + ' · 语料目录 <b>' + d.corpus_count + '</b> 个 · 每次召回 <b>' + d.top_k + '</b> 条 · 上限 <b>'
+    + d.max_context_chars + '</b> 字</div>'
+    + note('开启后，每次发消息会用当前问题去检索语料目录里的 Markdown 笔记，把最相关的片段连同<b>出处</b>一起交给模型参考。'
+         + '语料<b>只读</b>，不会改动你的笔记。关闭时与现在完全一样，不产生任何额外消耗。');
+  return card('记忆检索', body,
+    btn('打开记忆库', {win:'memory'}, 'line')
+    + btn('配置', {win:'memory_retrieval'}, 'primary'),
+    '聊天时自动引用本地笔记（RAG）');
+}
+function renderMemoryProject(){
+  var d = DATA.memory_project || {enabled:true, distill_every_n_rounds:6, cooldown_sec:120, max_chars:6000, project_count:0};
+  var body = '<div class="stat">' + (d.enabled ? '已启用' : '未启用')
+    + ' · 已建项目 <b>' + d.project_count + '</b> 个 · 每 <b>' + d.distill_every_n_rounds
+    + '</b> 轮蒸馏 · 冷却 <b>' + d.cooldown_sec + '</b> 秒 · 采样上限 <b>' + d.max_chars + '</b> 字</div>'
+    + note('归属项目的会话（从项目入口发起）在聊天中每 N 轮 / 结束时会蒸馏出「项目记录候选」：一句话变更 + 分类'
+         + '（修改 / 重构 / 顽固BUG / 非代码排查 / 决策 / 产物）。在聊天窗中栏「项目记录候选」区审阅：确认后可'
+         + '一键<b>归档到项目文件</b>（每项目独立的 <code>notes_file</code>，只追加不改写）。普通聊天不归属项目、不受影响。');
+  return card('项目记忆', body, btn('配置', {win:'memory_project'}, 'primary'),
+    '项目记录蒸馏候选 + 人审 + 归档（写侧）');
+}
+function renderMemoryDistill(){
+  var d = DATA.memory_distill || {enabled:true, distill_every_n_rounds:10, notes_max_entries:20, audit_enabled:true};
+  var body = '<div class="stat">' + (d.enabled ? '蒸馏<b>已启用</b>' : '蒸馏<b>未启用</b>')
+    + ' · 每 <b>' + d.distill_every_n_rounds + '</b> 轮蒸馏 · 纪要保留 <b>' + d.notes_max_entries
+    + '</b> 条 · 审计 ' + (d.audit_enabled ? '<b>开</b>' : '关') + '</div>'
+    + note('写侧蒸馏把聊天沉淀为「用户画像候选」与「会话纪要」；审计记录记忆相关操作到审计库。两项均由本设置控制，<b>保存即时生效</b>，无需重启。');
+  return card('记忆蒸馏与审计', body, btn('配置', {win:'memory_distill'}, 'primary'),
+    '蒸馏本体 + 记忆审计开关（写侧）');
+}
+function renderMemoryExperience(){
+  var d = DATA.memory_experience || {stats:{}, archive_path:''};
+  var s = d.stats || {};
+  var meta = '<div class="stat">共 <b>' + (s.total||0) + '</b> 条 · 待审 <b>' + (s.candidate||0)
+    + '</b> · 已确认 <b>' + (s.confirmed||0) + '</b> · 已归档 <b>' + (s.archived||0) + '</b></div>'
+    + note('技能 / API 工具<b>调用成功后</b>自动蒸馏出经验候选（待审）；确认后长期复用，「归档到 Obsidian」把选定条目写入人读 md（带 <code>[日期·来源]</code>）。<b>全宠物共用一份</b>。');
+  return card('技能经验', meta, btn('管理', {win:'memory_experience'}, 'primary'),
+    '全局共享 · 蒸馏候选 + 人审定 + 一键归档');
+}
+function renderModels(){
+  var d = DATA.models || {text:[], vision:[]};
+  var rows = '';
+  function group(entries, label){
+    if (!entries.length) return '';
+    var h = '<div class="group-title">' + label + '</div><div class="list">';
+    entries.forEach(function(m){
+      h += row(m.name, m.meta, '', {dot:m.enabled, disabled:!m.enabled});
+    });
+    return h + '</div>';
+  }
+  rows = group(d.text, '普通模型') + group(d.vision, '视觉模型');
+  var body = rows || empty('暂无模型配置');
+  return card('模型', body, btn('管理', {win:'models'}, 'primary'),
+    '按能力分组；视觉模型展示实际生效的视觉回复额度');
+}
+function renderImageUpload(){
+  var d = DATA.image_upload || {};
+  var body = '<div class="stat">最多 <b>' + d.max_images + '</b> 张 · 最大边长 <b>'
+    + d.max_dimension + 'px</b> · 质量 <b>' + d.quality + '%</b> · 超限 <b>' + d.mb + 'MB</b> 提示</div>'
+    + note('以上为<b>全局默认值</b>；各 Agent 可在自身配置中开启视觉后单独覆盖，不覆盖即使用此处默认。');
+  return card('视觉模型图片（默认值 · 全局）', body, btn('配置', {win:'image_upload'}, 'primary'),
+    '与「模型」卡片的 per-model 额度相互独立');
+}
+function renderAiTools(){
+  var d = DATA.ai_tools || {items:[], code:[], count:0};
+  var body = '';
+  if (d.items.length){
+    body += '<div class="stat">已配置工具：<b>' + d.count + '</b></div><div class="list">';
+    d.items.forEach(function(t){
+      body += row(t.name, t.enabled ? '已启用' : '已禁用', '', {dot:t.enabled, disabled:!t.enabled});
+    });
+    body += '</div>';
+  } else {
+    body = '<div class="stat">已配置工具：<b>0</b></div>' + empty('无配置文件工具');
+  }
+  if (d.code && d.code.length){
+    body += '<div class="group-divider"></div><div class="stat">代码注册工具（只读）：</div>'
+      + '<div class="list">' + d.code.map(function(n){ return row(n, '只读', ''); }).join('') + '</div>';
+  }
+  body += note('工具定义（名称 / schema / action / action_config / system_hint）写在 <code>config.json → api_tools.tools</code>。新建后重启即生效。');
+  return card('AI Tool 工具', body, btn('配置', {win:'ai_tool'}, 'primary'),
+    '模型通过 tool_calls 调用的工具定义');
+}
+function renderChatShortcuts(){
+  var d = DATA.chat_shortcuts || {api:[], skills:[], api_count:0, skill_count:0};
+  var body = '';
+  body += '<div class="group-title">API 命令（' + d.api_count + '）</div>';
+  body += d.api.length
+    ? '<div class="list">' + d.api.map(function(e){ return row(e.trigger, e.target, ''); }).join('') + '</div>'
+    : empty('无 API 命令触发词');
+  body += '<div class="group-title" style="margin-top:12px">技能（' + d.skill_count + '）</div>';
+  body += d.skills.length
+    ? '<div class="list">' + d.skills.map(function(e){ return row(e.trigger, e.label, ''); }).join('') + '</div>'
+    : empty('无技能触发词');
+  body += note('「配置」统一增删改所有聊天触发词（API 工具 / 技能）；下次发消息即生效，无需重启。');
+  return card('聊天快捷入口', body, btn('配置', {win:'chat_shortcuts'}, 'primary'),
+    '触发词层：@xxx 快速发起');
+}
+function renderLocalSkills(){
+  var d = DATA.local_skills || {assets:[], skills:[]};
+  var body = '';
+  body += '<div class="group-title">智能录入（assets）</div>';
+  body += d.assets.length
+    ? '<div class="list">' + d.assets.map(function(a){
+        return row(a.name, '指标数：' + a.indicators, btn('配置', {win:'asset', id:a.id}, 'text'));
+      }).join('') + '</div>'
+    : empty('暂无资产配置');
+  body += '<div class="group-divider"></div>';
+  body += '<div class="group-title">技能参数配置</div>';
+  body += d.skills.length
+    ? '<div class="list">' + d.skills.map(function(s){
+        // 右侧显示该技能的关键参数（执行模式 / 缓存时间 / 输出目录 / 账本目录），
+        // 取 config 真实字段，路径类已折叠 + CSS ellipsis 兜底，避免撑破布局。
+        return row(s.name, s.meta, btn('配置', {win:'skill', type:s.type}, 'text'));
+      }).join('') + '</div>'
+    : empty('暂无可配置技能');
+  body += note('聊天阶段由 chat_window 直接调度的能力；触发词在「聊天快捷入口」配置，本卡进入各能力参数配置。');
+  return card('本地技能', body, '',
+    '能力层：各 skill 自身参数（账本 / 分类 / 金价源 / Excel 模板 / 资产指标…）');
+}
+function renderAgents(){
+  var d = DATA.agents || [];
+  var body = d.length
+    ? '<div class="list">' + d.map(function(a){
+        return row(a.name + '（' + a.type + '）', a.meta, btn('配置', {win:'agent', id:a.id}, 'text'), {dot:a.enabled, disabled:!a.enabled});
+      }).join('') + '</div>'
+    : empty('暂无 Agent 配置');
+  return card('多 Agent 管理', body, btn('新增 Agent', {action:'add', win:'agent'}, 'primary'),
+    '主 Agent 路由分发 · 子 Agent 专项处理');
+}
+function renderPpt(){
+  var d = DATA.ppt || [];
+  var body = d.length
+    ? '<div class="list">' + d.map(function(t, i){
+        return row(t.name, t.file, btn('配置', {win:'ppt', index:i}, 'text'));
+      }).join('') + '</div>'
+    : empty('暂无 PPT 模板');
+  return card('PPT 模板', body, btn('新增 PPT', {action:'add', win:'ppt'}, 'primary'),
+    '演示文稿模板与版式');
+}
+function renderExcel(){
+  var d = DATA.excel || [];
+  var body = d.length
+    ? '<div class="list">' + d.map(function(t, i){
+        return row(t.name, t.file, btn('配置', {win:'excel', index:i}, 'text'));
+      }).join('') + '</div>'
+    : empty('暂无 Excel 模板');
+  return card('Excel 模板', body, btn('新增模板', {action:'add', win:'excel'}, 'primary'),
+    '报表输出模板（输出格式 / 路径）');
+}
+
+/* ============================================================
+   领域分组注册表（首页入口卡 → 领域子页）
+   GROUPS 顺序即首页展示顺序；cards 为该组内的卡渲染函数
+   ============================================================ */
+var GROUPS = [
+  {key:'ui', title:'界面管理',
+   ico:'<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 8.5h18"/><circle cx="6.2" cy="6.4" r=".7"/>',
+   chips:['气泡颜色','名牌文字颜色','聊天窗口设置'],
+   cards:[renderBubble, renderBadge, renderChatWindow]},
+  {key:'mem', title:'记忆管理',
+   ico:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/><path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/>',
+   chips:['记忆检索','项目记忆','技能经验','蒸馏与审计'],
+   cards:[renderMemoryRetrieval, renderMemoryProject, renderMemoryExperience, renderMemoryDistill]},
+  {key:'model', title:'模型管理',
+   ico:'<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><path d="M12 2.8v3.7M12 17.5v3.7M2.8 12h3.7M17.5 12h3.7"/>',
+   chips:['模型','视觉模型图片'],
+   cards:[renderModels, renderImageUpload]},
+  {key:'tool', title:'技能 / 工具 / Agent',
+   ico:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+   chips:['AI Tool 工具','聊天快捷入口','本地技能','多 Agent 管理'],
+   cards:[renderAiTools, renderChatShortcuts, renderLocalSkills, renderAgents]},
+  {key:'tmpl', title:'模板',
+   ico:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/>',
+   chips:['PPT 模板','Excel 模板'],
+   cards:[renderPpt, renderExcel]},
+];
+var GROUPS_MAP = (function(){
+  var m = {};
+  GROUPS.forEach(function(g){ m[g.key] = g; });
+  return m;
+})();
+var CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+var BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+var ICON_BOX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">';
+
+/* ============ 视图状态（模块级，refresh 后保持所在页） ============ */
+var VIEW = {name:'home', group:null};
+
+/* ============ 首页：5 个领域入口卡 ============ */
+function entrySummary(g){
+  var s = '';
+  try {
+    if (g.key === 'ui'){
+      var bc = DATA.bubble_colors || {}, bd = DATA.badge_colors || {}, cw = DATA.chat_window || {};
+      s = '气泡色 <b>' + (bc.count||0) + '</b> 组 · 名牌色 <b>' + (bd.count||0) + '</b> 组 · 首屏 <b>' + (cw.initial||40) + '</b> 条/次补 <b>' + (cw.load_earlier_step||30) + '</b>';
+    } else if (g.key === 'mem'){
+      var mr = DATA.memory_retrieval || {}, mp = DATA.memory_project || {}, me = DATA.memory_experience || {};
+      s = '检索 ' + (mr.enabled ? '<b style="color:var(--ant-color-success)">开</b>' : '关')
+        + ' · 项目 <b>' + (mp.project_count||0) + '</b> · 经验 <b>' + ((me.stats||{}).total||0) + '</b> 条';
+    } else if (g.key === 'model'){
+      var md = DATA.models || {};
+      s = '普通 <b>' + md.text.length + '</b> · 视觉 <b>' + md.vision.length + '</b>';
+    } else if (g.key === 'tool'){
+      var at = DATA.ai_tools || {}, cs = DATA.chat_shortcuts || {}, ag = DATA.agents || [];
+      s = '工具 <b>' + (at.count||0) + '</b> · 快捷 <b>' + ((cs.api_count||0)+(cs.skill_count||0)) + '</b> · Agent <b>' + ag.length + '</b>';
+    } else if (g.key === 'tmpl'){
+      s = 'PPT <b>' + (DATA.ppt||[]).length + '</b> · Excel <b>' + (DATA.excel||[]).length + '</b>';
+    }
+  } catch (err){ s = ''; }
+  return s ? '<div class="entry-meta">' + s + '</div>' : '';
+}
+function entryCard(g){
+  return '<div class="entry" data-nav="open:' + g.key + '">'
+    + '<div class="entry-ico">' + ICON_BOX + g.ico + '</svg></div>'
+    + '<div class="entry-main">'
+    +   '<div class="entry-name">' + esc(g.title) + '</div>'
+    +   (g.chips && g.chips.length
+        ? '<div class="entry-chips">' + g.chips.map(chip).join('') + '</div>' : '')
+    +   entrySummary(g)
+    + '</div>'
+    + '<span class="entry-chev">' + CHEV + '</span>'
+    + '</div>';
+}
+function renderHome(){
+  return '<div class="note" style="margin:-2px 2px 14px">选择一个领域进入对应设置；各配置项仍打开独立编辑窗口。</div>'
+    + GROUPS.map(entryCard).join('');
+}
+
+/* ============ 领域子页：返回条 + 该组卡片 ============ */
+function renderGroupPage(g){
+  var head = '<div class="group-bar">'
+    + '<button class="back-btn" data-nav="home">' + BACK + '<span>全部设置</span></button>'
+    + '<span class="group-title-big">' + esc(g.title) + '</span>'
+    + '<span class="group-bar-sub">' + g.cards.length + ' 项</span>'
+    + '</div>';
+  if (g.chips && g.chips.length){
+    head += '<div class="group-chips"><span class="lbl">包含：</span>'
+      + g.chips.map(chip).join('') + '</div>';
+  }
+  return head + g.cards.map(function(fn){ return fn(); }).join('');
+}
+
+/* ============ 总渲染入口 ============ */
+function renderSettings(){
+  var g = (VIEW.name === 'group' && GROUPS_MAP[VIEW.group]) ? GROUPS_MAP[VIEW.group] : null;
+  document.getElementById('cards').innerHTML = g ? renderGroupPage(g) : renderHome();
+}
+window.renderSettings = renderSettings;
+
+/* ============ 点击事件委托 → 视图导航 / 桥接 ============ */
+document.addEventListener('click', function(e){
+  var nav = e.target.closest ? e.target.closest('[data-nav]') : null;
+  if (nav){
+    var v = nav.getAttribute('data-nav');
+    if (v === 'home'){ VIEW.name = 'home'; VIEW.group = null; }
+    else if (v.indexOf('open:') === 0 && GROUPS_MAP[v.slice(5)]){ VIEW.group = v.slice(5); VIEW.name = 'group'; }
+    renderSettings();
+    return;
+  }
+  var t = e.target.closest ? e.target.closest('[data-bridge]') : null;
+  if (!t) return;
+  var payload;
+  try { payload = JSON.parse(t.getAttribute('data-bridge')); }
+  catch (err) { return; }
+  bridge(payload);
+});
+
+/* 首次渲染（数据可能尚未注入，renderSettings 兼容空数据） */
+renderSettings();
+</script>
+</body>
+</html>

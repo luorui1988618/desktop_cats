@@ -285,7 +285,7 @@ class ExcelReportSkill(BaseSkill):
         if not templates:
             return True, "📋 暂无模板，请先上传：`@报表 上传模板 /path/to/模板.xlsx`", None
 
-        lines = ["📋 **已保存的模板：**", ""]
+        lines = ["**已保存的模板：**", ""]
         for i, t in enumerate(templates, 1):
             lines.append(f"**{i}. {t['name']}**")
             input_names = [f['name'] for f in t.get('input_fields', [])]
@@ -293,7 +293,7 @@ class ExcelReportSkill(BaseSkill):
             lines.append(f"  - 输出格式：{t.get('output_format', 'md')}")
             lines.append(f"  - 输出路径：{t.get('output_path', '默认')}")
             lines.append("")
-        lines.append("💡 使用：`@报表 生成 模板名` 或 `@报表 模板名 数据`")
+        lines.append("使用：`@报表 生成 模板名` 或 `@报表 模板名 数据`")
         return True, "\n".join(lines), None
 
     def _handle_configure_template(self, session_id, template_name, output_format=None, output_path=None):

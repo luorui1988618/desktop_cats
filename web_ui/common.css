@@ -1,0 +1,195 @@
+/* common.css - 批②/③ 通用 Ant Design 风格样式
+   所有页 HTML 通过 <link rel="stylesheet" href="common.css"> 引用
+*/
+:root{
+  --ant-color-primary:#1677ff;
+  --ant-color-primary-bg:#e6f4ff;
+  --ant-color-primary-text:#0958d9;
+  --ant-color-success:#52c41a;
+  --ant-color-warning:#faad14;
+  --ant-color-error:#ff4d4f;
+  --ant-color-text:rgba(0,0,0,.88);
+  --ant-color-text-secondary:rgba(0,0,0,.65);
+  --ant-color-text-tertiary:rgba(0,0,0,.45);
+  --ant-color-text-quaternary:rgba(0,0,0,.25);
+  --ant-color-border:#d9d9d9;
+  --ant-color-border-secondary:#f0f0f0;
+  --ant-color-fill:#f5f5f5;
+  --ant-color-fill-secondary:rgba(0,0,0,.06);
+  --ant-color-fill-tertiary:rgba(0,0,0,.04);
+  --ant-color-bg-layout:#f5f5f5;
+  --ant-color-bg-container:#ffffff;
+  --ant-color-bg-elevated:#ffffff;
+  --ant-border-radius:6px;
+  --ant-border-radius-lg:10px;
+  --ant-border-radius-sm:4px;
+  --ant-font-size:14px;
+  --ant-font-size-lg:16px;
+  --ant-font-size-sm:13px;
+  --ant-font-size-xs:12px;
+  --ant-line-height:1.5715;
+  --ant-box-shadow-card:0 1px 2px -2px rgba(0,0,0,.12),0 3px 6px 0 rgba(0,0,0,.08),0 5px 12px 4px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ant-color-primary:#1668dc;--ant-color-primary-bg:#111b26;--ant-color-primary-text:#1668dc;
+    --ant-color-success:#49aa19;--ant-color-warning:#d89614;--ant-color-error:#dc4446;
+    --ant-color-text:rgba(255,255,255,.85);--ant-color-text-secondary:rgba(255,255,255,.65);
+    --ant-color-text-tertiary:rgba(255,255,255,.45);--ant-color-text-quaternary:rgba(255,255,255,.25);
+    --ant-color-border:#424242;--ant-color-border-secondary:#303030;
+    --ant-color-fill:rgba(255,255,255,.12);--ant-color-fill-secondary:rgba(255,255,255,.08);
+    --ant-color-fill-tertiary:rgba(255,255,255,.04);
+    --ant-color-bg-layout:#000000;--ant-color-bg-container:#141414;--ant-color-bg-elevated:#1f1f1f;
+    --ant-box-shadow-card:0 1px 2px -2px rgba(0,0,0,.64),0 3px 6px 0 rgba(0,0,0,.48),0 5px 12px 4px rgba(0,0,0,.36);
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--ant-color-bg-layout);color:var(--ant-color-text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:var(--ant-font-size);line-height:var(--ant-line-height);-webkit-font-smoothing:antialiased;}
+.container{max-width:780px;margin:0 auto;padding:18px 18px 80px}
+.header{display:flex;align-items:baseline;gap:10px;margin:2px 4px 14px}
+.header-title{font-size:19px;font-weight:600;letter-spacing:.2px}
+.badge{display:inline-block;padding:1px 8px;border-radius:var(--ant-border-radius-sm);
+  background:var(--ant-color-primary-bg);color:var(--ant-color-primary-text);
+  font-size:var(--ant-font-size-xs);line-height:1.8;vertical-align:1px;}
+
+.card{background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+  border-radius:var(--ant-border-radius-lg);box-shadow:var(--ant-box-shadow-card);
+  padding:14px 16px;margin-bottom:12px;}
+.card-title{font-size:var(--ant-font-size);font-weight:600;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.card-sub{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-top:2px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:4px 14px;
+  border-radius:var(--ant-border-radius);font-size:var(--ant-font-size-sm);line-height:1.8;
+  cursor:pointer;border:1px solid transparent;user-select:none;white-space:nowrap;
+  transition:all .2s;background:transparent;}
+.btn-primary{background:var(--ant-color-primary);color:#fff}
+.btn-primary:hover{opacity:.88}
+.btn-default{background:var(--ant-color-bg-container);border-color:var(--ant-color-border);color:var(--ant-color-text)}
+.btn-default:hover{border-color:var(--ant-color-primary);color:var(--ant-color-primary)}
+.btn-text{color:var(--ant-color-primary);padding:4px 8px}
+.btn-text:hover{background:var(--ant-color-primary-bg)}
+.btn-sm{padding:2px 10px;font-size:var(--ant-font-size-xs);line-height:1.9}
+.btn-danger{color:#ff4d4f}
+.btn-danger:hover{background:#fff1f0}
+
+.list{display:flex;flex-direction:column;gap:2px}
+.row{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:var(--ant-border-radius);
+  font-size:var(--ant-font-size-sm);transition:background .15s;}
+.row:hover{background:var(--ant-color-fill-secondary)}
+.row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.row-meta{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);white-space:nowrap}
+.row-actions{flex-shrink:0;display:flex;gap:4px}
+.empty{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);
+  padding:24px 4px;text-align:center;}
+
+.form-item{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.f-label{width:90px;padding-top:6px;color:var(--ant-color-text);font-size:var(--ant-font-size-sm);
+  flex-shrink:0;}
+.f-main{flex:1;min-width:0}
+input[type=text],input[type=number],textarea,select.ant-select{
+  width:100%;padding:0 11px;height:32px;
+  border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+  background:var(--ant-color-bg-container);color:var(--ant-color-text);
+  font-size:var(--ant-font-size-sm);
+}
+textarea{height:auto;min-height:60px;padding:7px 11px;line-height:1.6;resize:vertical}
+input[type=text]:focus,input[type=number]:focus,textarea:focus,select.ant-select:focus{outline:none;
+  border-color:var(--ant-color-primary);box-shadow:0 0 0 2px var(--ant-color-primary-bg)}
+.mono input[type=text],.mono textarea,.mono pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
+
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;height:32px}
+.switch input{display:none}
+.sw-track{width:40px;height:22px;border-radius:11px;background:var(--ant-color-text-quaternary);
+  position:relative;transition:background .2s;flex-shrink:0;}
+.sw-track::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+  background:#fff;transition:transform .2s;}
+.switch input:checked + .sw-track{background:var(--ant-color-primary)}
+.switch input:checked + .sw-track::after{transform:translateX(18px)}
+.sw-label{color:var(--ant-color-text);font-size:var(--ant-font-size-sm)}
+
+.f-hint{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs);margin-top:4px;line-height:1.6}
+.f-hint code,.f-note code{background:var(--ant-color-fill);border-radius:var(--ant-border-radius-sm);
+  padding:0 4px;font-family:"SF Mono",Menlo,monospace;font-size:11px;}
+.note-item{display:block;margin-bottom:14px}
+.f-note{color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-xs);
+  background:var(--ant-color-fill);border-radius:var(--ant-border-radius);
+  padding:9px 12px;line-height:1.7;white-space:pre-wrap;word-break:break-all;}
+.f-note.mono{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:11.5px}
+.f-note.plain{background:transparent;padding:2px 0;color:var(--ant-color-text-tertiary)}
+
+.pickrow{display:flex;gap:8px}
+.pickrow input[type=text]{flex:1;min-width:0;background:var(--ant-color-fill)}
+.pickrow input[type=text].mono{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12px}
+
+.color-picker-row{display:flex;gap:12px;align-items:center}
+input[type=color]{width:46px;height:38px;border:1px solid var(--ant-color-border);
+  border-radius:var(--ant-border-radius);padding:2px;background:transparent;cursor:pointer}
+.rgb-group{display:flex;gap:6px;align-items:center;flex:1}
+.rgb-group input{width:60px}
+.rgb-group span{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-xs)}
+.swatch{width:28px;height:28px;border-radius:6px;border:1px solid var(--ant-color-border-secondary);
+  flex-shrink:0;}
+
+.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;
+  justify-content:flex-end;gap:10px;padding:10px 22px;
+  background:var(--ant-color-bg-layout);border-top:1px solid var(--ant-color-border-secondary);}
+
+/* ---- 线性按钮（描边透明底，hover 淡填充）---- */
+.btn-line{background:var(--ant-color-bg-container);border-color:var(--ant-color-border);color:var(--ant-color-text)}
+.btn-line:hover{border-color:var(--ant-color-primary);color:var(--ant-color-primary);background:var(--ant-color-primary-bg)}
+.btn-line svg,.btn-text svg{flex-shrink:0}
+.btn-line .bicon,.btn-text .bicon{display:inline-flex;margin-right:5px;vertical-align:-1px}
+.btn-line .bicon svg,.btn-text .bicon svg{display:block}
+.btn-primary .bicon svg{display:block}
+
+/* ---- 删除确认弹层（规则：所有删除操作必须先确认；base.py 注入 window.showConfirm）---- */
+.wb-mask{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center;animation:wbFade .18s ease}
+@keyframes wbFade{from{opacity:0}to{opacity:1}}
+.wb-dialog{width:min(400px,88vw);background:var(--ant-color-bg-container);
+  border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius-lg);
+  box-shadow:var(--ant-box-shadow-card);padding:18px 20px 14px;animation:wbPop .16s ease}
+@keyframes wbPop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+.wb-title{font-size:var(--ant-font-size);font-weight:600;margin-bottom:8px}
+.wb-msg{font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary);
+  white-space:pre-line;line-height:1.7;margin-bottom:16px;word-break:break-all}
+.wb-btns{display:flex;justify-content:flex-end;gap:8px}
+.wb-btns .btn{margin-left:0}
+.btn-danger-solid{background:#ff4d4f;color:#fff}
+.btn-danger-solid:hover{opacity:.88}
+
+/* V11 项目域批次①：项目卡编辑弹层（多字段宽弹层） */
+.wb-dialog-wide{width:min(520px,92vw)}
+.wb-form{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.wb-row{display:flex;align-items:center;gap:10px}
+.wb-row>label:first-child{flex:0 0 80px;font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary)}
+.wb-row .prompt-inp{flex:1;min-width:0}
+.wb-row-toggle{padding:4px 0;margin-left:90px}
+.wb-row-toggle .switch{height:auto;flex-wrap:wrap;row-gap:6px}
+.wb-row-toggle label:first-child{display:none}
+.wb-hint{font-size:11px;color:var(--ant-color-text-tertiary);margin-top:4px;padding-left:90px}
+
+/* ---- 线性小图标（通用，配合页面内联 SVG）---- */
+.licon{display:inline-flex;align-items:center;vertical-align:-2px;margin-right:6px}
+.licon svg{display:block}
+
+/* 区域卡片标题图标前缀（excel 预览） */
+.r-head svg,.r-title svg{vertical-align:-2px;margin-right:6px;flex-shrink:0}
+.sev-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.sev-dot.err{background:var(--ant-color-error)}
+.sev-dot.warn{background:var(--ant-color-warning)}
+
+.toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);
+  background:rgba(0,0,0,.85);color:#fff;padding:8px 16px;border-radius:var(--ant-border-radius);
+  font-size:var(--ant-font-size-sm);opacity:0;pointer-events:none;transition:opacity .25s;z-index:99;max-width:80%;}
+.toast.show{opacity:1}
+.toast.error{background:#a8071a}
+
+@media (max-width:560px){
+  .form-item{flex-direction:column;gap:6px}
+  .f-label{width:auto;padding-top:0}
+}

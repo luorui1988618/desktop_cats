@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="aURX6JlB8XD9m4B3bKX6nb">
+<head data-page-node-id="faE5azlSoBm1YodHMvamOf">
+<meta charset="UTF-8" data-page-node-id="SE0wS5P8ZIYXXKsLCOLGjA">
+<title>AI 审计日志</title>
+<link rel="stylesheet" href="common.css" data-page-node-id="5tKkqY9IxrNCa4yKcThQPt">
+<style>
+  .container{max-width:none;padding:14px 16px 64px}
+  .filters{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:12px 14px;
+    background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);margin-bottom:12px;}
+  .filters label{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);white-space:nowrap}
+  .filters input[type=text]{width:118px;height:28px;font-size:var(--ant-font-size-xs)}
+  .filters select.ant-select{width:118px;height:28px;font-size:var(--ant-font-size-xs);padding:0 6px}
+  .f-actions{margin-left:auto;display:flex;gap:8px}
+  /* 日期选择（日历弹层） */
+  .date-field{position:relative;display:inline-flex;align-items:center;
+    width:142px;height:28px;box-sizing:border-box;background:var(--ant-color-bg-container);
+    border:1px solid var(--ant-color-border);border-radius:var(--ant-border-radius);
+    transition:border-color .2s;cursor:pointer}
+  .date-field:hover{border-color:var(--ant-color-primary)}
+  .date-field.open{border-color:var(--ant-color-primary);box-shadow:0 0 0 2px var(--ant-color-primary-bg)}
+  .date-field input{border:none;outline:none;background:transparent;width:100%;
+    height:100%;padding:0 26px 0 8px;font-size:var(--ant-font-size-xs);cursor:pointer}
+  .date-field input::placeholder{color:var(--ant-color-text-quaternary)}
+  .df-ic{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    color:var(--ant-color-text-tertiary);pointer-events:none}
+  .cal-mask{position:fixed;inset:0;z-index:290}
+  .cal-pop{position:fixed;z-index:300;width:256px;box-sizing:border-box;
+    background:var(--ant-color-bg-elevated);border:1px solid var(--ant-color-border);
+    border-radius:var(--ant-border-radius-lg);box-shadow:var(--ant-box-shadow-card,0 6px 16px rgba(0,0,0,.08));
+    padding:10px 12px 8px;font-size:var(--ant-font-size-sm)}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .cal-ym{font-weight:600;color:var(--ant-color-text);font-size:var(--ant-font-size)}
+  .cal-nav{width:22px;height:22px;line-height:1;border:none;border-radius:var(--ant-border-radius-sm);
+    background:transparent;color:var(--ant-color-text-secondary);font-size:15px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center}
+  .cal-nav:hover{background:var(--ant-color-fill);color:var(--ant-color-text)}
+  .cal-dow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;
+    font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);
+    margin:2px 0 4px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .c-day{height:26px;border:none;background:transparent;border-radius:var(--ant-border-radius-sm);
+    font-size:var(--ant-font-size-sm);color:var(--ant-color-text);cursor:pointer;
+    display:flex;align-items:center;justify-content:center}
+  .c-day:hover:not(.off):not(.sel){background:var(--ant-color-primary-bg)}
+  .c-day.off{color:var(--ant-color-text-quaternary);cursor:default}
+  .c-day.today{color:var(--ant-color-primary);font-weight:600;
+    box-shadow:inset 0 0 0 1px var(--ant-color-primary)}
+  .c-day.sel{background:var(--ant-color-primary);color:#fff;font-weight:500}
+  .c-day.sel:hover{background:var(--ant-color-primary)}
+  .cal-foot{display:flex;align-items:center;gap:6px;justify-content:flex-end;
+    border-top:1px dashed var(--ant-color-border-secondary);margin-top:8px;padding-top:6px}
+  .cal-foot .btn{padding:0 10px}
+  .table-card{background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);overflow:hidden;margin-bottom:12px;}
+  .tbl-scroll{overflow:auto;max-height:calc(100vh - 300px)}
+  table.tbl{border-collapse:collapse;width:max-content;min-width:100%;font-size:var(--ant-font-size-sm)}
+  table.tbl th,table.tbl td{border-bottom:1px solid var(--ant-color-border-secondary);
+    padding:7px 12px;text-align:left;white-space:nowrap;vertical-align:top}
+  table.tbl th{background:var(--ant-color-fill);font-weight:600;color:var(--ant-color-text-secondary);
+    font-size:var(--ant-font-size-xs);position:sticky;top:0;z-index:2;
+    border-bottom:1px solid var(--ant-color-border);}
+  table.tbl td{max-width:340px;overflow:hidden;text-overflow:ellipsis}
+  table.tbl td.wrap{white-space:normal;word-break:break-all}
+  table.tbl tbody tr{cursor:pointer}
+  table.tbl tbody tr:hover{background:var(--ant-color-primary-bg)}
+  .st-ok{color:var(--ant-color-success);font-weight:500}
+  .st-fail{color:var(--ant-color-error);font-weight:500}
+  .empty{padding:40px 0;text-align:center;color:var(--ant-color-text-tertiary)}
+  .pager{display:flex;align-items:center;gap:10px;padding:10px 14px;
+    background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);}
+  .pager .info{flex:1;color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-sm)}
+  .mono-pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;
+    word-break:break-all;line-height:1.65}
+
+  /* 详情弹层 */
+  .dt-mask{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.4);
+    display:flex;align-items:center;justify-content:center}
+  .dt-dialog{width:min(1120px,94vw);height:min(720px,92vh);display:flex;flex-direction:column;
+    background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);box-shadow:var(--ant-box-shadow-card);overflow:hidden}
+  .dt-head{display:flex;align-items:center;gap:10px;padding:12px 16px;flex-shrink:0;
+    border-bottom:1px solid var(--ant-color-border-secondary)}
+  .dt-title{font-size:var(--ant-font-size);font-weight:600}
+  #dtId{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dt-x{margin-left:auto;border:none;background:transparent;color:var(--ant-color-text-tertiary);
+    font-size:18px;cursor:pointer;padding:0 6px;line-height:1}
+  .dt-x:hover{color:var(--ant-color-text)}
+  .dt-body{flex:1;display:flex;min-height:0}
+  .dt-left{flex:1;min-width:0;overflow:auto;padding:14px 16px;border-right:1px solid var(--ant-color-border-secondary)}
+  .dt-right{width:330px;flex-shrink:0;overflow:auto;padding:14px;background:var(--ant-color-fill-tertiary)}
+  .tool-card{border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);
+    padding:10px 12px;margin:10px 0;background:var(--ant-color-bg-container)}
+  .tool-card .t-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .tool-card .t-name{font-weight:600;font-size:var(--ant-font-size-sm)}
+  .tool-card .t-sub{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)}
+  .tag{display:inline-block;padding:0 8px;border-radius:var(--ant-border-radius-sm);font-size:var(--ant-font-size-xs)}
+  .tag-ok{background:#f6ffed;color:var(--ant-color-success);border:1px solid #b7eb8f}
+  .tag-fail{background:#fff2f0;color:var(--ant-color-error);border:1px solid #ffa39e}
+  .img-box{margin-bottom:14px;background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius);padding:8px;overflow:hidden}
+  .img-box img{width:100%;border-radius:var(--ant-border-radius-sm);background:var(--ant-color-fill)}
+  .img-meta{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);margin-top:6px;
+    word-break:break-all;line-height:1.6}
+  .img-none{color:var(--ant-color-text-tertiary);text-align:center;padding:24px 0;font-size:var(--ant-font-size-sm)}
+
+  /* 详情：新框架结构化排版（分节标题 + kv 网格 + 区块卡片） */
+  .sec-title{display:flex;align-items:center;gap:6px;font-size:var(--ant-font-size-sm);
+    font-weight:600;color:var(--ant-color-text);margin:16px 0 8px}
+  .sec-title:first-child{margin-top:0}
+  .sec-title .licon{color:var(--ant-color-text-tertiary);margin-right:0}
+  .kv-card{background:var(--ant-color-bg-container);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius);padding:2px 12px}
+  .kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:2px 12px;padding:6px 0;
+    border-bottom:1px dashed var(--ant-color-border-secondary)}
+  .kv-row:last-child{border-bottom:none}
+  .kv-row .k{color:var(--ant-color-text-secondary);font-size:var(--ant-font-size-xs);line-height:1.7;
+    padding-top:1px;word-break:keep-all}
+  .kv-row .v{font-size:var(--ant-font-size-sm);line-height:1.7;word-break:break-all;min-width:0}
+  .out-card,.chain-card{border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius);padding:10px 12px;background:var(--ant-color-bg-container)}
+  .chain-card{background:var(--ant-color-fill-tertiary)}
+  /* 工具卡片小节化（参数/返回/错误） */
+  .t-sec{display:flex;align-items:center;gap:6px;font-size:var(--ant-font-size-xs);
+    color:var(--ant-color-text-secondary);margin:10px 0 3px}
+  .t-sec::before{content:'';width:3px;height:10px;border-radius:2px;
+    background:var(--ant-color-primary)}
+  .t-sec:first-of-type{margin-top:2px}
+  .tool-card .mono-pre{font-size:11.5px;margin:0 0 2px 9px;border-left:2px solid var(--ant-color-border);
+    padding:1px 0 1px 8px}
+  /* 执行链路时间线（思考 → 工具 → 输出） */
+  .timeline{position:relative;padding:2px 0 2px}
+  .tl-node{position:relative;display:flex;gap:10px;padding-bottom:14px}
+  .tl-node:last-child{padding-bottom:0}
+  .tl-rail{position:relative;flex:0 0 22px;display:flex;justify-content:center}
+  .tl-rail::before{content:'';position:absolute;top:7px;bottom:-7px;left:50%;width:2px;
+    background:var(--ant-color-border-secondary);transform:translateX(-50%)}
+  .tl-node:last-child .tl-rail::before{display:none}
+  .tl-dot{flex:0 0 22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:var(--ant-color-fill);border:1px solid var(--ant-color-border-secondary);
+    color:var(--ant-color-text-secondary);z-index:1}
+  .tl-dot svg{width:12px;height:12px}
+  .tl-card{flex:1 1 auto;min-width:0;background:var(--ant-color-bg-container);
+    border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);padding:9px 11px}
+  .tl-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .tl-title{font-size:var(--ant-font-size-sm);font-weight:600;color:var(--ant-color-text)}
+  .tl-sub{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary);white-space:nowrap}
+  .tl-body{margin:2px 0 0;font-size:11.5px}
+  .tl-empty{color:var(--ant-color-text-tertiary);font-size:var(--ant-font-size-sm);padding:14px 2px}
+  /* 节点配色 */
+  .tl-think .tl-dot{color:var(--ant-color-primary);border-color:var(--ant-color-primary);background:var(--ant-color-primary-bg)}
+  .tl-think .tl-card{border-left:3px solid var(--ant-color-primary)}
+  .tl-tool .tl-dot{color:var(--ant-color-success);border-color:var(--ant-color-success);background:var(--ant-color-bg-container)}
+  .tl-tool .tl-card{border-left:3px solid var(--ant-color-success)}
+  .tl-tool.tl-fail .tl-dot{color:var(--ant-color-error);border-color:var(--ant-color-error);background:var(--ant-color-bg-container)}
+  .tl-tool.tl-fail .tl-card{border-left-color:var(--ant-color-error)}
+  .tl-output .tl-dot{color:var(--ant-color-text-secondary);border-color:var(--ant-color-border);background:var(--ant-color-fill-secondary)}
+  .tl-output .tl-card{border-left:3px solid var(--ant-color-text-quaternary)}
+  /* 工具节点内部复用 tool-card，外层 tl-card 透明避免双层边框 */
+  .tl-tool .tl-card{border:none;background:transparent;padding:0}
+  /* 双 tab：AI 审计 / 记忆任务 */
+  .view-tabs{display:flex;gap:4px;margin:0 0 12px;padding:3px;
+    background:var(--ant-color-fill-secondary);border:1px solid var(--ant-color-border-secondary);
+    border-radius:var(--ant-border-radius-lg);width:max-content}
+  .view-tab{border:none;background:transparent;padding:6px 18px;border-radius:var(--ant-border-radius);
+    font-size:var(--ant-font-size-sm);color:var(--ant-color-text-secondary);cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+  .view-tab:hover{color:var(--ant-color-text)}
+  .view-tab.active{background:var(--ant-color-bg-container);color:var(--ant-color-primary);
+    font-weight:600;box-shadow:var(--ant-box-shadow-card,0 1px 2px rgba(0,0,0,.06))}
+  .view-tab svg{width:14px;height:14px}
+  .mem-table{width:100%;border-collapse:collapse;min-width:1000px}
+  .mem-kw-input{width:180px!important}
+  .mem-detail-head{font-size:var(--ant-font-size-xs);color:var(--ant-color-text-secondary);margin-bottom:4px}
+  .mono-pre{margin-top:4px}
+</style>
+</head>
+<body data-page-node-id="Ile9oD7E6aZseEevDkjCgO">
+<div class="container" data-page-node-id="Sxp9AGIZaJa3xBj4NqBiWE">
+
+  <div class="header" data-page-node-id="lW8y0FXhGWyVbbHj9sxUCs">
+    <span class="header-title" data-page-node-id="dEA4jNNiEAy2r4PEDpiAeL">审计日志</span>
+    <span class="badge" id="dbBadge" data-page-node-id="hVcauwN5KJ568NDEKFw5Pn">audit.db</span>
+  </div>
+
+  <div class="view-tabs">
+    <button type="button" class="view-tab active" id="tabAi" data-view="ai">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3h11M2.5 8h11M2.5 13h7"/></svg>AI 审计
+    </button>
+    <button type="button" class="view-tab" id="tabMem" data-view="mem">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="3.4" width="11.6" height="9.4" rx="1.6"/><path d="M5.4 6.6h5.2M5.4 9.4h3.4"/></svg>记忆任务
+    </button>
+  </div>
+
+  <!-- ============ 视图 A：AI 审计（原内容） ============ -->
+  <div id="viewAi">
+
+  <div class="filters" data-page-node-id="B1MiJIb7YBjD54QpbUOmh3">
+    <label data-page-node-id="7Ba40HpRnGO8ELPtSyM1V6">开始日期</label>
+    <div class="date-field" id="dfStart" data-date-input="fStart" data-page-node-id="Gp98rr0kfLCCzuul4TBwFF">
+      <input type="text" id="fStart" placeholder="YYYY-MM-DD" readonly data-page-node-id="5Eb1xnc6QErRfnh1Xu72Rl">
+      <svg class="df-ic" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" data-page-node-id="RrczTNEInCBbIAUqZ8CRHv"><rect x="1.8" y="2.6" width="12.4" height="11.4" rx="1.6" data-page-node-id="lCUpd6loBGQg7JDE9pD7r9"/><path d="M1.8 6h12.4M5.2 1.2v2.6M10.8 1.2v2.6" data-page-node-id="krLhIGDhFCaqakBIEY2j69"/></svg>
+    </div>
+    <label data-page-node-id="mXjkZHklzc6vTSXzTdulQf">结束日期</label>
+    <div class="date-field" id="dfEnd" data-date-input="fEnd" data-page-node-id="Mx7OAulGtWEAySk26hE6XG">
+      <input type="text" id="fEnd" placeholder="YYYY-MM-DD" readonly data-page-node-id="RZmaMlvDBlFjzCJ7AFWHhX">
+      <svg class="df-ic" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" data-page-node-id="rTdRmq3QSjzxs5HFHbozpE"><rect x="1.8" y="2.6" width="12.4" height="11.4" rx="1.6" data-page-node-id="OXSYQBgarVJSjOXIdrHMNO"/><path d="M1.8 6h12.4M5.2 1.2v2.6M10.8 1.2v2.6" data-page-node-id="8EutEYnRBqZE7pILW4PCvd"/></svg>
+    </div>
+    <label data-page-node-id="Qv6gbNZVZgHcUOEswixfTH">Agent</label>
+    <select class="ant-select" id="fAgent" data-page-node-id="xZGj4kjAWJBGkQKIjEWIMv"></select>
+    <label data-page-node-id="TWwLrSQWyw0O15epS8tEDu">调度方式</label>
+    <select class="ant-select" id="fDispatch" data-page-node-id="2AkONfvp96PvgxfsaOCg2J">
+      <option value="" data-page-node-id="0tHmxwr4DHPqvccfIHONNs">全部</option>
+      <option data-page-node-id="1ncxUzfjdEk3zGNXbzduw9">关键词</option>
+      <option data-page-node-id="27igHqhnGalWSsTFOUrOKp">AI意图</option>
+      <option data-page-node-id="g6wa02LAv7lpL4GToJgBAm">兜底</option>
+    </select>
+    <label data-page-node-id="dDzoWrE2uAv0VE5IfvpEqN">状态</label>
+    <select class="ant-select" id="fStatus" data-page-node-id="26M1sCPNhxqhJFYWIKAB1v">
+      <option value="" data-page-node-id="ojluBbpZNuEb1O5oGWDdQp">全部</option>
+      <option data-page-node-id="reInYhmAdL1HvNEXHcKZpK">成功</option>
+      <option data-page-node-id="ZpmpcRFDNCIHpbEDVzBEBN">失败</option>
+    </select>
+    <label data-page-node-id="MGLsmDEewk8gHzrXj8hhp2">输入关键字</label>
+    <input type="text" id="fInKw" placeholder="匹配用户输入" data-page-node-id="4VDbe54dSDAMCTXjfSFnDL">
+    <label data-page-node-id="T6E8vSDmP7oFFRkSQY8aP2">输出关键字</label>
+    <input type="text" id="fOutKw" placeholder="匹配输出内容" data-page-node-id="eDSDKk7pv7aUDN9b9DBxGL">
+    <div class="f-actions" data-page-node-id="xGcQCwuNjarBGvcW6Rwcq0">
+      <button class="btn btn-primary btn-sm" id="btnFilter" data-page-node-id="AlQaY50zD7VfFnOQc69nvS">筛选</button>
+      <button class="btn btn-line btn-sm" id="btnReset" data-page-node-id="vQvK6t6dxvaK0zNywMb9eR">重置</button>
+    </div>
+  </div>
+
+  <div class="table-card" data-page-node-id="rGmCC4XDDypmRgyS4nksrv">
+    <div class="tbl-scroll" data-page-node-id="DEAnvlEjj0HeZGhpByLJso">
+      <table class="tbl" data-page-node-id="yOJdy0GfYmk5ABpb5LKqGn">
+        <thead data-page-node-id="x2i4eEI7ODw1R5yYG8VsRD">
+          <tr data-page-node-id="56LCxTIPxWTsyIqh7iObLY">
+            <th data-page-node-id="PhJnAIIdSborgBfNwILWGZ">时间</th>
+            <th data-page-node-id="YauQ9sM54eIkFvuhQUHvFA">用户输入</th>
+            <th data-page-node-id="5HjPvZUUCxIhFFSsGQu7Ms">Agent</th>
+            <th data-page-node-id="ttrpGByaFZUm8DN3QbiHJg">调度方式</th>
+            <th data-page-node-id="h2UmMkNAIat1yl3RFIBG4x">工具调用</th>
+            <th data-page-node-id="uP6kOBmlHpydNFNkGpBTyu">状态</th>
+            <th data-page-node-id="ueF79SkVC76GD0FRPAoKv7">思考</th>
+            <th data-page-node-id="z1Y36NRLS2f9Xl36RqNUyW">Token</th>
+            <th data-page-node-id="lfpUjJZ5ef5iQKvtHIVqme">输出摘要</th>
+            <th data-page-node-id="3GWdPHdy5wvzs9BrG2VAVn">图片</th>
+          </tr>
+        </thead>
+        <tbody id="tbody" data-page-node-id="yo9U7eBfQyEpS5HURujGjv"></tbody>
+      </table>
+    </div>
+    <div id="tEmpty" class="empty" style="display:none" data-page-node-id="EViCMZ4gyYhXLPzJzBCegL">暂无记录</div>
+  </div>
+
+  <div class="pager" data-page-node-id="WSIHSRwYt5ByuDSrMSBTpG">
+    <span class="info" id="pageInfo" data-page-node-id="Z7SOenD8YikQdGwwO9OFWX">共 0 条记录</span>
+    <button class="btn btn-line btn-sm" id="btnPrev" data-page-node-id="KM2KY1HAFfLB3zB96RM7EP">上一页</button>
+    <button class="btn btn-line btn-sm" id="btnNext" data-page-node-id="8av4cmRJfAEoQGlUAFaPu1">下一页</button>
+    <button class="btn btn-line btn-sm" id="btnRefresh" data-page-node-id="8ZrVAFZRA2cJgJT2x425CT">刷新</button>
+  </div>
+  </div><!-- /viewAi -->
+
+  <!-- ============ 视图 B：记忆任务审计 ============ -->
+  <div id="viewMem" style="display:none">
+    <div class="filters">
+      <label>宠物</label>
+      <select class="ant-select" id="mPet">
+        <option value="">全部</option>
+      </select>
+      <label>任务类型</label>
+      <select class="ant-select" id="mTask">
+        <option value="">全部</option>
+      </select>
+      <label>状态</label>
+      <select class="ant-select" id="mStatus">
+        <option value="">全部</option>
+        <option value="success">成功</option>
+        <option value="failed">失败</option>
+        <option value="skipped">跳过</option>
+        <option value="hit">命中</option>
+        <option value="miss">未命中</option>
+      </select>
+      <label>关键字</label>
+      <input type="text" class="mem-kw-input" id="mKw" placeholder="匹配对象/变更内容">
+      <div class="f-actions">
+        <button class="btn btn-primary btn-sm" id="mBtnFilter">筛选</button>
+        <button class="btn btn-line btn-sm" id="mBtnReset">重置</button>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="tbl-scroll">
+        <table class="tbl mem-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>宠物</th>
+              <th>任务类型</th>
+              <th>动作</th>
+              <th>变更内容</th>
+              <th>来源</th>
+              <th>状态</th>
+              <th>耗时</th>
+            </tr>
+          </thead>
+          <tbody id="mTbody"></tbody>
+        </table>
+      </div>
+      <div id="mTEmpty" class="empty" style="display:none">暂无记录</div>
+    </div>
+
+    <div class="pager">
+      <span class="info" id="mPageInfo">共 0 条记录</span>
+      <button class="btn btn-line btn-sm" id="mBtnPrev">上一页</button>
+      <button class="btn btn-line btn-sm" id="mBtnNext">下一页</button>
+      <button class="btn btn-line btn-sm" id="mBtnRefresh">刷新</button>
+    </div>
+  </div><!-- /viewMem -->
+</div><!-- /container -->
+
+<!-- 记忆任务详情弹层（body 顶层，复用 dt 样式骨架） -->
+<div class="dt-mask" id="mDtMask" style="display:none">
+  <div class="dt-dialog" style="width:min(760px,92vw);height:min(600px,88vh)">
+    <div class="dt-head">
+      <span class="dt-title">记忆任务详情</span>
+      <span class="mono" id="mDtId" style="font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)"></span>
+      <button class="dt-x" id="mDtClose">×</button>
+    </div>
+    <div class="dt-body" style="padding:0">
+      <div class="dt-left" style="border-right:none;width:100%;flex:none">
+        <div class="kv-card" id="mDtFields"></div>
+        <div class="sec-title"><span class="licon"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg></span>变更内容</div>
+        <div class="mono-pre" id="mDtDetail" style="background:var(--ant-color-fill-tertiary);border:1px solid var(--ant-color-border-secondary);border-radius:var(--ant-border-radius);padding:10px 12px;font-size:11.5px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 详情弹层 -->
+<div class="dt-mask" id="dtMask" style="display:none" data-page-node-id="Rswk1HGfwM41383dePmQqR">
+  <div class="dt-dialog" data-page-node-id="m67yjlLf89nZhXaDBZEtWO">
+    <div class="dt-head" data-page-node-id="xiXhnFGAHtQjO5Iq4BvB3h">
+      <span class="dt-title" data-page-node-id="8ApsGuItRmqsLOLANVLHcV">日志详情</span>
+      <span class="tag" id="dtStatus" data-page-node-id="MqOJlfsIezGm8w9JY5SIkd"></span>
+      <span class="mono" id="dtId" style="font-size:var(--ant-font-size-xs);color:var(--ant-color-text-tertiary)" data-page-node-id="CY9UldFfSwAhG5kbaxVqIq"></span>
+      <button class="dt-x" id="dtClose" title="关闭" data-page-node-id="wnlAzDHc2lUug8mUuV3yb7">×</button>
+    </div>
+    <div class="dt-body" data-page-node-id="9XRDAf3JHRvZMg2mF41YSp">
+      <div class="dt-left" data-page-node-id="aI6fhXLbtNuaIjkF6QthBI">
+        <div class="sec-title" data-page-node-id="BBKKw0oGe8cCIEmyuby8NO"><span class="licon" data-page-node-id="WuyndvIRVkNUbC1jEJXoDk"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" data-page-node-id="aDumabk1mFT59WIJDogmyF"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" data-page-node-id="B23M3PyL9HRR76HggIl4O6"/></svg></span>基本信息</div>
+        <div class="kv-card" id="dtFields" data-page-node-id="LxYge89PsIrLviAgWZJcm2"></div>
+
+        <div class="sec-title" data-page-node-id="Y1gvDqUC63olSnXDp0hRIK"><span class="licon" data-page-node-id="kMOOTQMhq6FWNoFmxGPN8C"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" data-page-node-id="6uQy620DAXLN7lzBknciF6"><path d="M2.4 3.4h6M2.4 8h6M2.4 12.6h6" data-page-node-id="UdCuFWq0ZXznPjq3HIxtPJ"/><circle cx="12.6" cy="3.4" r="1.5" data-page-node-id="mi3woqWtPcftiNVPpeXLMx"/><circle cx="12.6" cy="8" r="1.5" data-page-node-id="ugkRWh1RHTf54sHVMCZZpD"/><circle cx="12.6" cy="12.6" r="1.5" data-page-node-id="qnaMC2PMbBZHPHf9DjTcAZ"/></svg></span>执行链路（思考 → 工具 → 输出）</div>
+        <div class="timeline" id="dtTimeline" data-page-node-id="GMEbyT1d7FJfCPVBVy04w3"></div>
+      </div>
+      <div class="dt-right" data-page-node-id="J0NSfKndpYlKnPqMvlhSUa">
+        <div class="sec-title" style="margin-top:0" data-page-node-id="DS3qoOaqxSYGgrqDnKGSkF"><span class="licon" data-page-node-id="p0sEA4ggO7oOognOhGDTCD"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" data-page-node-id="4EAnpLOifbIn4DyheZCKPQ"><path d="M1.8 3.8c0-.9.7-1.6 1.6-1.6h9.2c.9 0 1.6.7 1.6 1.6v8.4c0 .9-.7 1.6-1.6 1.6H3.4a1.6 1.6 0 01-1.6-1.6z" data-page-node-id="9W85scqtbQeuQ5hwrQA3YE"/><circle cx="5.6" cy="6.2" r="1.1" data-page-node-id="S3UjgTjIBQwgBH4uVV74xu"/><path d="M14.4 11.2l-3.6-3.2-5.6 5.6" data-page-node-id="4741aOR8noEuqto56pt4GQ"/></svg></span>图片预览</div>
+        <div id="dtImgs" data-page-node-id="skwwq2yVSFwFUz17bsW7xQ"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 日期选择弹层（共享单例：开始/结束共用） -->
+<div class="cal-mask" id="calMask" style="display:none" data-page-node-id="6hnPDGOnUaTefXC6zkroZi"></div>
+<div class="cal-pop" id="calPop" style="display:none" data-page-node-id="D2YoBHEYc7IGMpvDvxUcJn">
+  <div class="cal-head" data-page-node-id="K22nUPRVHJZjXKPC0tf6zH">
+    <button type="button" class="cal-nav" id="calPrev" title="上个月" data-page-node-id="ppbBf3Lp0ZVHpDyEkPAHwf">‹</button>
+    <span class="cal-ym" id="calYm" data-page-node-id="3nCRbm9Yc5UIeFLSkeEMHp"></span>
+    <button type="button" class="cal-nav" id="calNext" title="下个月" data-page-node-id="4ActvWl7PU5430xX7yeBCz">›</button>
+  </div>
+  <div class="cal-dow" data-page-node-id="mMmUenEMFy5ipgc259eoAc"><span data-page-node-id="PSrE1C83IZLM7129ckqwcD">日</span><span data-page-node-id="1lFXCH2weTB9WEYrDvfhZE">一</span><span data-page-node-id="SRQBzRszmwTzbvUmWehlty">二</span><span data-page-node-id="E4VYBEmfSPKa01uvQReyK2">三</span><span data-page-node-id="T877zKCkUKYZnHZLP921xZ">四</span><span data-page-node-id="mNDmUiwYc7azXRM4HLhysz">五</span><span data-page-node-id="juWaW90RBCo75pwlUEB1A3">六</span></div>
+  <div class="cal-grid" id="calGrid" data-page-node-id="gK5AImfNA6M6gTQhZTjDzL"></div>
+  <div class="cal-foot" data-page-node-id="WQjOHJCjRpkxJfnUWUjAur">
+    <button type="button" class="btn btn-primary btn-sm" id="calToday" data-page-node-id="SJkCIC1rfemBRGtV95EGDQ">今天</button>
+    <button type="button" class="btn btn-line btn-sm" id="calClear" data-page-node-id="OFc4tCS1K3XXaLUE227Cqm">清空</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" data-page-node-id="iVu2inHHgviyF84JDPAnMH"></div>
+<script>
+'use strict';
+var _toastTimer = null;
+function showToast(text, isError){
+  var el = document.getElementById('toast');
+  el.textContent = text; el.className = 'toast show' + (isError ? ' error' : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+}
+function bridge(a){
+  try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(a)); }
+  catch (e) { showToast('此页面需在桌面应用内运行', true); }
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+var DATA = window.__PAGE_DATA__ || {};
+
+/* ---------- Agent 下拉 ---------- */
+function fillAgent(){
+  var sel = document.getElementById('fAgent');
+  sel.innerHTML = '';
+  var o0 = document.createElement('option');
+  o0.value = ''; o0.textContent = '全部';
+  sel.appendChild(o0);
+  (DATA.agents || []).forEach(function(a){
+    var o = document.createElement('option');
+    o.value = a; o.textContent = a;
+    sel.appendChild(o);
+  });
+}
+
+/* ---------- 日期日历组件（开始/结束共用单例浮层） ---------- */
+var calCfg = {target:null, y:0, m:0};   // m: 0-11;target: 'fStart'|'fEnd'|null
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function todayObj(){ var n = new Date(); return {y:n.getFullYear(), m:n.getMonth(), d:n.getDate()}; }
+function dateStrYmd(y, mo, d){ return y + '-' + pad2(mo + 1) + '-' + pad2(d); }
+function parseDateStr(s){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+  if (!m) return null;
+  return {y:+m[1], mo:(+m[2])-1, d:+m[3]};
+}
+function calGetInput(){ return calCfg.target ? document.getElementById(calCfg.target) : null; }
+function calIsOpen(){ return document.getElementById('calMask').style.display === 'block'; }
+
+function calRender(){
+  document.getElementById('calYm').textContent = calCfg.y + ' 年 ' + (calCfg.m + 1) + ' 月';
+  var grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  var inp = calGetInput();
+  var selStr = (inp && inp.value) ? inp.value : '';
+  var t = todayObj();
+  var lead = new Date(calCfg.y, calCfg.m, 1).getDay();
+  var days = new Date(calCfg.y, calCfg.m + 1, 0).getDate();
+  for (var i = 0; i < lead; i++){
+    var blank = document.createElement('span');
+    blank.className = 'c-day off'; blank.textContent = '';
+    grid.appendChild(blank);
+  }
+  for (var d = 1; d <= days; d++){
+    var s = dateStrYmd(calCfg.y, calCfg.m, d);
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'c-day';
+    if (s === selStr) b.className += ' sel';
+    else if (calCfg.y === t.y && calCfg.m === t.m && d === t.d) b.className += ' today';
+    b.textContent = d; b.title = s;
+    (function(s2){
+      b.addEventListener('click', function(){ calPick(s2); });
+    })(s);
+    grid.appendChild(b);
+  }
+}
+function calOpen(targetId){
+  calCfg.target = targetId;
+  var inp = document.getElementById(targetId);
+  var p = parseDateStr(inp.value);
+  if (p){ calCfg.y = p.y; calCfg.m = p.mo; }
+  else { var t = todayObj(); calCfg.y = t.y; calCfg.m = t.m; }
+  var field = document.getElementById(targetId === 'fStart' ? 'dfStart' : 'dfEnd');
+  field.classList.add('open');
+  calRender();
+  var pop = document.getElementById('calPop');
+  pop.style.display = 'block';
+  var r = field.getBoundingClientRect();
+  var left = Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8));
+  var top = r.bottom + 4;
+  if (top + pop.offsetHeight > window.innerHeight - 4) top = Math.max(4, r.top - pop.offsetHeight - 4);
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+  document.getElementById('calMask').style.display = 'block';
+}
+function calClose(){
+  calCfg.target = null;
+  document.getElementById('calMask').style.display = 'none';
+  document.getElementById('calPop').style.display = 'none';
+  var df = document.querySelector('.date-field.open');
+  if (df) df.classList.remove('open');
+}
+function calPick(s){
+  var inp = calGetInput();
+  if (!inp) return;
+  if (calCfg.target === 'fStart'){
+    var end = document.getElementById('fEnd');
+    if (end.value && s > end.value){ end.value = ''; showToast('开始日期晚于原结束日期，已清空结束日期'); }
+  } else {
+    var start = document.getElementById('fStart');
+    if (start.value && s < start.value){ showToast('结束日期不能早于开始日期', true); return; }
+  }
+  inp.value = s;
+  calClose();
+}
+function calGo(delta){
+  calCfg.m += delta;
+  if (calCfg.m < 0){ calCfg.m = 11; calCfg.y--; }
+  else if (calCfg.m > 11){ calCfg.m = 0; calCfg.y++; }
+  calRender();
+}
+
+/* 日期控件事件绑定 */
+['fStart','fEnd'].forEach(function(id){
+  document.getElementById('df' + id.slice(1)).addEventListener('click', function(){ calOpen(id); });
+});
+document.getElementById('calPrev').addEventListener('click', function(){ calGo(-1); });
+document.getElementById('calNext').addEventListener('click', function(){ calGo(1); });
+document.getElementById('calToday').addEventListener('click', function(){
+  var t = todayObj();
+  calCfg.y = t.y; calCfg.m = t.m;
+  calRender();
+  calPick(dateStrYmd(t.y, t.m, t.d));
+});
+document.getElementById('calClear').addEventListener('click', function(){
+  var inp = calGetInput();
+  if (inp) inp.value = '';
+  calClose();
+});
+document.getElementById('calMask').addEventListener('click', calClose);
+
+/* ---------- 筛选条件收集 ---------- */
+function collectFilters(){
+  return {
+    start: document.getElementById('fStart').value,
+    end: document.getElementById('fEnd').value,
+    agent: document.getElementById('fAgent').value,
+    dispatch: document.getElementById('fDispatch').value,
+    status: document.getElementById('fStatus').value,
+    in_kw: document.getElementById('fInKw').value,
+    out_kw: document.getElementById('fOutKw').value
+  };
+}
+function query(page){
+  bridge({action:'query', filters: collectFilters(), page: page || 0});
+}
+
+/* ---------- 结果渲染 ---------- */
+var curPage = 0, curTotalPages = 1;
+function renderResult(p){
+  p = p || {};
+  curPage = p.page || 0;
+  curTotalPages = p.total_pages || 1;
+  document.getElementById('pageInfo').textContent =
+    '共 ' + p.total + ' 条记录，第 ' + (curPage + 1) + '/' + curTotalPages + ' 页';
+  var rows = p.rows || [];
+  var tb = document.getElementById('tbody');
+  var empty = document.getElementById('tEmpty');
+  tb.innerHTML = '';
+  if (!rows.length){ empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  rows.forEach(function(r){
+    var st = r.status === 'success'
+      ? '<span class="st-ok">✓ 成功</span>'
+      : (r.status === 'failed' ? '<span class="st-fail">失败</span>' : esc(r.status || ''));
+    var tok = r.token ? String(r.token) : '—';
+    var tr = document.createElement('tr');
+    tr.setAttribute('data-logid', esc(r.log_id));
+    tr.innerHTML =
+      '<td title="' + esc(r.log_id) + '">' + esc(r.ts) + '</td>' +
+      '<td class="wrap" style="max-width:280px" title="' + esc(r.user_input) + '">' + esc(r.user_input) + '</td>' +
+      '<td>' + esc(r.agent_name) + '</td>' +
+      '<td>' + esc(r.dispatch) + '</td>' +
+      '<td style="max-width:200px" title="' + esc(r.tools) + '">' + esc(r.tools) + '</td>' +
+      '<td>' + st + '</td>' +
+      '<td>' + esc(r.reasoning) + '</td>' +
+      '<td>' + tok + '</td>' +
+      '<td class="wrap" style="max-width:260px" title="' + esc(r.output) + '">' + esc(r.output) + '</td>' +
+      '<td>' + esc(r.image) + '</td>';
+    tb.appendChild(tr);
+  });
+}
+
+/* ---------- 详情（新框架结构化：kv 网格 + 分节 + 工具小节化） ---------- */
+function kvGrid(fields){
+  var box = document.createElement('div');
+  box.className = 'kv-card';
+  (fields || []).forEach(function(f){
+    var row = document.createElement('div');
+    row.className = 'kv-row';
+    var k = document.createElement('div');
+    k.className = 'k'; k.textContent = f.k;
+    var v = document.createElement('div');
+    v.className = 'v';
+    v.textContent = (f.v === undefined || f.v === null || f.v === '') ? '—' : String(f.v);
+    row.appendChild(k); row.appendChild(v);
+    box.appendChild(row);
+  });
+  return box;
+}
+function tryFormatJson(s){
+  if (s == null) return '';
+  var str = String(s).trim();
+  if (!str) return '';
+  // 只对看起来像 JSON 的字符串做格式化（首字符 { 或 [）
+  var first = str.charAt(0);
+  if (first !== '{' && first !== '[') return str;
+  try {
+    var obj = JSON.parse(str);
+    return JSON.stringify(obj, null, 2);
+  } catch (e) {
+    return str;  // 解析失败保留原文
+  }
+}
+function toolCard(t){
+  var card = document.createElement('div');
+  card.className = 'tool-card';
+  var head = document.createElement('div');
+  head.className = 't-head';
+  var tagCls = t.success ? 'tag-ok' : 'tag-fail';
+  var tagTxt = t.success ? '✓ 成功' : '失败';
+  head.innerHTML = '<span class="t-name">' + esc(t.tool_name) + '</span>' +
+    '<span class="tag ' + tagCls + '">' + tagTxt + '</span>' +
+    '<span class="t-sub">' + esc(t.call_time) + ' · 耗时 ' + esc(t.duration_ms) + ' ms</span>';
+  card.appendChild(head);
+  var secs = [['参数', tryFormatJson(t.parameters || '(无)')], ['返回数据', tryFormatJson(t.raw_response || '(无)')]];
+  if (t.error) secs.push(['错误', t.error]);
+  secs.forEach(function(s){
+    var lbl = document.createElement('div');
+    lbl.className = 't-sec';
+    lbl.textContent = s[0];
+    var pre = document.createElement('div');
+    pre.className = 'mono-pre';
+    pre.textContent = s[1];
+    card.appendChild(lbl);
+    card.appendChild(pre);
+  });
+  return card;
+}
+var TL_ICON = {
+  think: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 3.4c0-.9.7-1.6 1.6-1.6h9.2c.9 0 1.6.7 1.6 1.6v6c0 .9-.7 1.6-1.6 1.6H7.4L3.6 14v-3H3.4a1.6 1.6 0 01-1.6-1.6z"/></svg>',
+  tool: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4.6l3.6 3.4-3.6 3.4"/><path d="M8.2 11.4h6"/></svg>',
+  output: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 1.8h5.8L12.6 5.2v9H3.4z"/><path d="M9.2 1.8v3.4h3.4"/><path d="M6 8.4h4M6 10.9h4"/></svg>'
+};
+function tlNode(type, iconSvg, title, sub, bodyEl){
+  var node = document.createElement('div');
+  node.className = 'tl-node tl-' + type;
+  var rail = document.createElement('div'); rail.className = 'tl-rail';
+  var dot = document.createElement('div'); dot.className = 'tl-dot'; dot.innerHTML = iconSvg;
+  rail.appendChild(dot);
+  var card = document.createElement('div'); card.className = 'tl-card';
+  if (title){
+    var head = document.createElement('div'); head.className = 'tl-head';
+    var t = document.createElement('span'); t.className = 'tl-title'; t.textContent = title;
+    head.appendChild(t);
+    if (sub){ var s = document.createElement('span'); s.className = 'tl-sub'; s.textContent = sub; head.appendChild(s); }
+    card.appendChild(head);
+  }
+  if (bodyEl) card.appendChild(bodyEl);
+  node.appendChild(rail);
+  node.appendChild(card);
+  return node;
+}
+function renderTimeline(p){
+  var box = document.getElementById('dtTimeline');
+  box.innerHTML = '';
+  var nodes = [];
+  if (p.chain && String(p.chain).trim()){
+    var cBody = document.createElement('div'); cBody.className = 'tl-body mono-pre'; cBody.textContent = p.chain;
+    nodes.push(['think', TL_ICON.think, '思考过程（思维链）', '', cBody]);
+  }
+  var tools = (p.tools || []).slice().sort(function(a, b){
+    return (a.call_time || '').localeCompare(b.call_time || '');
+  });
+  tools.forEach(function(t){
+    var cls = t.success ? 'tool' : 'tool tl-fail';
+    nodes.push([cls, TL_ICON.tool, '', '', toolCard(t)]);
+  });
+  if (p.output && String(p.output).trim()){
+    var oBody = document.createElement('div'); oBody.className = 'tl-body mono-pre'; oBody.textContent = p.output;
+    nodes.push(['output', TL_ICON.output, '输出内容', '', oBody]);
+  }
+  if (!nodes.length){
+    var empty = document.createElement('div'); empty.className = 'tl-empty';
+    empty.textContent = '（该记录无思维链 / 工具调用 / 输出内容）';
+    box.appendChild(empty); return;
+  }
+  nodes.forEach(function(n){ box.appendChild(tlNode(n[0], n[1], n[2], n[3], n[4])); });
+}
+function openDetail(p){
+  p = p || {};
+  var m = p.meta || {};
+  /* 头部：状态 tag + log_id */
+  var st = document.getElementById('dtStatus');
+  if (p.status === 'success'){ st.className = 'tag tag-ok'; st.textContent = '✓ 成功'; }
+  else if (p.status === 'failed'){ st.className = 'tag tag-fail'; st.textContent = '失败'; }
+  else { st.className = 'tag'; st.textContent = ''; }
+  document.getElementById('dtId').textContent = m.log_id || '';
+  /* 基本信息 kv 网格 */
+  var fBox = document.getElementById('dtFields');
+  fBox.innerHTML = '';
+  fBox.appendChild(kvGrid(p.fields));
+  /* 执行链路时间线（思考 → 工具 → 输出，按时间顺序） */
+  renderTimeline(p);
+  /* 图片 */
+  var imgs = document.getElementById('dtImgs');
+  imgs.innerHTML = '';
+  var imgsArr = p.images || [];
+  if (!imgsArr.length){
+    var n = document.createElement('div');
+    n.className = 'img-none';
+    n.textContent = m.has_image ? '（图片文件缺失）' : '无图片';
+    imgs.appendChild(n);
+  } else {
+    imgsArr.forEach(function(img){
+      var box = document.createElement('div');
+      box.className = 'img-box';
+      if (img.data){
+        var im = document.createElement('img');
+        im.src = img.data; im.alt = img.name;
+        box.appendChild(im);
+      } else {
+        var ph = document.createElement('div');
+        ph.className = 'img-none';
+        ph.textContent = '（图片文件缺失或过大，无法预览）';
+        box.appendChild(ph);
+      }
+      var meta = document.createElement('div');
+      meta.className = 'img-meta';
+      meta.textContent = img.name + '  ' + img.dim + '  ' + img.size;
+      box.appendChild(meta);
+      imgs.appendChild(box);
+    });
+  }
+  document.getElementById('dtMask').style.display = 'flex';
+}
+function closeDetail(){
+  document.getElementById('dtMask').style.display = 'none';
+}
+
+/* ---------- 事件 ---------- */
+window.applyResult = renderResult;
+window.openDetail = openDetail;
+
+document.getElementById('btnFilter').addEventListener('click', function(){ query(0); });
+document.getElementById('btnReset').addEventListener('click', function(){
+  calClose();
+  ['fStart','fEnd','fInKw','fOutKw'].forEach(function(id){
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('fAgent').value = '';
+  document.getElementById('fDispatch').value = '';
+  document.getElementById('fStatus').value = '';
+  query(0);
+});
+document.getElementById('btnPrev').addEventListener('click', function(){
+  if (curPage > 0) query(curPage - 1);
+});
+document.getElementById('btnNext').addEventListener('click', function(){
+  if (curPage < curTotalPages - 1) query(curPage + 1);
+});
+document.getElementById('btnRefresh').addEventListener('click', function(){ query(curPage); });
+document.getElementById('tbody').addEventListener('click', function(e){
+  var tr = e.target.closest ? e.target.closest('tr[data-logid]') : null;
+  if (!tr) return;
+  bridge({action:'detail', log_id: tr.getAttribute('data-logid')});
+});
+document.getElementById('dtClose').addEventListener('click', closeDetail);
+document.getElementById('dtMask').addEventListener('click', function(e){
+  if (e.target === this) closeDetail();
+});
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  if (calIsOpen()){ calClose(); return; }
+  if (document.getElementById('mDtMask').style.display === 'flex'){
+    document.getElementById('mDtMask').style.display = 'none'; return;
+  }
+  closeDetail();
+});
+/* 输入关键字回车即时触发筛选（日期已改日历组件，不再走手输回车） */
+['fInKw','fOutKw'].forEach(function(id){
+  document.getElementById(id).addEventListener('keydown', function(e){
+    if (e.key === 'Enter') query(0);
+  });
+});
+
+/* ---------- 双视图切换 ---------- */
+var MTASK_LABEL = {
+  'profile_add': '画像新增', 'profile_save': '画像保存', 'profile_update': '画像精修',
+  'note_append': '纪要写入', 'distill_round': '轮次蒸馏', 'distill_end': '会话蒸馏',
+  'retrieve': '读侧检索',
+  'exp_add': '经验新增', 'exp_update': '经验精修', 'exp_remove': '经验删除',
+  'exp_archive': '经验归档', 'exp_distill': '经验蒸馏',
+  'proj_add': '项目记录新增', 'proj_update': '项目记录精修', 'proj_confirm': '项目记录确认',
+  'proj_reject': '项目记录忽略', 'proj_remove': '项目记录删除', 'proj_archive': '项目记录归档',
+  'proj_distill': '项目记录蒸馏'
+};
+function mtaskLabel(t){ return MTASK_LABEL[t] || t || ''; }
+function mstatusTag(st){
+  if (st === 'success') return '<span class="st-ok">✓ 成功</span>';
+  if (st === 'failed') return '<span class="st-fail">失败</span>';
+  if (st === 'skipped') return '<span class="st-ok">跳过</span>';
+  if (st === 'hit') return '<span class="st-ok">命中</span>';
+  if (st === 'miss') return '<span class="st-fail">未命中</span>';
+  return esc(st || '');
+}
+function switchView(name){
+  document.getElementById('viewAi').style.display = (name === 'ai') ? '' : 'none';
+  document.getElementById('viewMem').style.display = (name === 'mem') ? '' : 'none';
+  document.getElementById('tabAi').classList.toggle('active', name === 'ai');
+  document.getElementById('tabMem').classList.toggle('active', name === 'mem');
+  if (name === 'mem') memQuery(0);
+}
+document.getElementById('tabAi').addEventListener('click', function(){ switchView('ai'); });
+document.getElementById('tabMem').addEventListener('click', function(){ switchView('mem'); });
+
+/* ---------- 记忆任务视图 ---------- */
+var mCurPage = 0, mCurTotalPages = 1;
+function memCollect(){
+  return {
+    pet: document.getElementById('mPet').value,
+    task: document.getElementById('mTask').value,
+    status: document.getElementById('mStatus').value,
+    kw: document.getElementById('mKw').value
+  };
+}
+function memQuery(page){
+  bridge({action:'mquery', filters: memCollect(), page: page || 0});
+}
+function memFillSelects(){
+  var pets = document.getElementById('mPet');
+  (DATA.mem_pets || []).forEach(function(p){
+    var o = document.createElement('option'); o.value = p; o.textContent = p;
+    pets.appendChild(o);
+  });
+  var tasks = document.getElementById('mTask');
+  (DATA.mem_tasks || []).forEach(function(t){
+    var o = document.createElement('option'); o.value = t; o.textContent = mtaskLabel(t);
+    tasks.appendChild(o);
+  });
+}
+window.applyMemResult = function(p){
+  p = p || {};
+  mCurPage = p.page || 0;
+  mCurTotalPages = p.total_pages || 1;
+  document.getElementById('mPageInfo').textContent =
+    '共 ' + p.total + ' 条记录，第 ' + (mCurPage + 1) + '/' + mCurTotalPages + ' 页';
+  var rows = p.rows || [];
+  var tb = document.getElementById('mTbody');
+  var empty = document.getElementById('mTEmpty');
+  tb.innerHTML = '';
+  if (!rows.length){ empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  rows.forEach(function(r){
+    var detailStr = r.detail || '';
+    var detailPreview = detailStr.length > 120 ? detailStr.slice(0, 120) + '…' : detailStr;
+    var dur = r.duration_ms == null ? '—' : (Math.round(r.duration_ms) + ' ms');
+    var petShow = r.pet || '<span style="color:var(--ant-color-text-quaternary)">全局</span>';
+    var tr = document.createElement('tr');
+    tr.setAttribute('data-mid', r.id);
+    tr.innerHTML =
+      '<td>' + esc(r.ts || '').slice(0, 19) + '</td>' +
+      '<td>' + petShow + '</td>' +
+      '<td>' + esc(mtaskLabel(r.task)) + '</td>' +
+      '<td>' + esc(r.action) + '</td>' +
+      '<td class="wrap" style="max-width:320px" title="' + esc(detailStr) + '">' + esc(detailPreview) + '</td>' +
+      '<td>' + esc(r.source) + '</td>' +
+      '<td>' + mstatusTag(r.status) + '</td>' +
+      '<td>' + dur + '</td>';
+    tb.appendChild(tr);
+  });
+};
+window.openMemDetail = function(r){
+  r = r || {};
+  document.getElementById('mDtId').textContent = '#' + (r.id || '');
+  var fields = [
+    {k: '时间', v: r.ts || ''},
+    {k: '宠物', v: r.pet || '全局'},
+    {k: '任务类型', v: mtaskLabel(r.task)},
+    {k: '动作', v: r.action || '—'},
+    {k: '来源', v: r.source || '—'},
+    {k: '耗时', v: r.duration_ms == null ? '—' : (Math.round(r.duration_ms) + ' ms')},
+    {k: '状态', v: r.status || ''}
+  ];
+  var fBox = document.getElementById('mDtFields');
+  fBox.innerHTML = '';
+  fBox.appendChild(kvGrid(fields));
+  var det = document.getElementById('mDtDetail');
+  var raw = r.detail || '';
+  det.textContent = raw ? tryFormatJson(raw) : '（无变更内容）';
+  document.getElementById('mDtMask').style.display = 'flex';
+};
+document.getElementById('mBtnFilter').addEventListener('click', function(){ memQuery(0); });
+document.getElementById('mBtnReset').addEventListener('click', function(){
+  document.getElementById('mPet').value = '';
+  document.getElementById('mTask').value = '';
+  document.getElementById('mStatus').value = '';
+  document.getElementById('mKw').value = '';
+  memQuery(0);
+});
+document.getElementById('mBtnPrev').addEventListener('click', function(){
+  if (mCurPage > 0) memQuery(mCurPage - 1);
+});
+document.getElementById('mBtnNext').addEventListener('click', function(){
+  if (mCurPage < mCurTotalPages - 1) memQuery(mCurPage + 1);
+});
+document.getElementById('mBtnRefresh').addEventListener('click', function(){ memQuery(mCurPage); });
+document.getElementById('mKw').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') memQuery(0);
+});
+document.getElementById('mTbody').addEventListener('click', function(e){
+  var tr = e.target.closest ? e.target.closest('tr[data-mid]') : null;
+  if (!tr) return;
+  var id = tr.getAttribute('data-mid');
+  bridge({action:'mquery', filters: {mid: id}, page: 0, single: true});
+});
+document.getElementById('mDtClose').addEventListener('click', function(){
+  document.getElementById('mDtMask').style.display = 'none';
+});
+document.getElementById('mDtMask').addEventListener('click', function(e){
+  if (e.target === this) document.getElementById('mDtMask').style.display = 'none';
+});
+
+fillAgent();
+memFillSelects();
+renderResult(DATA);
+</script>
+</body>
+</html>
